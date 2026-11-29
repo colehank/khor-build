@@ -1,0 +1,46 @@
+name: Darwin finite owner evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/runtime-architecture-20261129]
+    paths: [.github/workflows/darwin-finite-owner-probe.yml, scripts/prepare-owned-process-probe.py]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      KHOR_BUILD_SOURCE: 9f051a4710453ee61e8a8d3219b04c7301d713c9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0f0b32de39be6468594e53db74dc226cf6098cac
+          path: snapshot
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Run the original Session and finite SSH owner with private HOME
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C snapshot rev-parse HEAD:source)" = 11e7aad3e5ec7c07dd9d3a48909c5d04b4a6c757
+          mkdir "$RUNNER_TEMP/finite-owner-evidence" "$RUNNER_TEMP/finite-owner-home"
+          sw_vers > "$RUNNER_TEMP/finite-owner-evidence/os.txt"
+          python3 control/scripts/prepare-owned-process-probe.py "$GITHUB_WORKSPACE/snapshot/source" "$RUNNER_TEMP/finite-owner-crate"
+          cp "$RUNNER_TEMP/finite-owner-crate/source-hashes.json" "$RUNNER_TEMP/finite-owner-evidence/"
+          cargo build --locked --manifest-path "$RUNNER_TEMP/finite-owner-crate/Cargo.toml" > "$RUNNER_TEMP/finite-owner-evidence/build.log" 2>&1
+          PROBE_HOME="$RUNNER_TEMP/finite-owner-home" "$RUNNER_TEMP/finite-owner-crate/target/debug/khor-owned-process-probe" > "$RUNNER_TEMP/finite-owner-evidence/observations.jsonl" 2> "$RUNNER_TEMP/finite-owner-evidence/stderr.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: darwin-finite-owner
+          path: ${{ runner.temp }}/finite-owner-evidence
+          if-no-files-found: error
+          retention-days: 7
