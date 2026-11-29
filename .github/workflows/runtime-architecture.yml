@@ -1,7 +1,10 @@
 name: Runtime architecture contracts
-run-name: Runtime architecture ${{ inputs.source_base }}
+run-name: Runtime architecture ${{ inputs.source_base || '830693d57' }}
 
 on:
+  push:
+    branches: [verify/runtime-architecture-20261129]
+    paths: [.github/workflows/runtime-architecture.yml]
   workflow_dispatch:
     inputs:
       snapshot_sha:
@@ -34,12 +37,12 @@ jobs:
       CARGO_BUILD_JOBS: '1'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
-      KHOR_BUILD_SOURCE: ${{ inputs.source_base }}
-      EXPECTED_TREE: ${{ inputs.source_tree }}
+      KHOR_BUILD_SOURCE: ${{ inputs.source_base || '830693d57b00c50be0cd5825f5cc8a378ac0ac60' }}
+      EXPECTED_TREE: ${{ inputs.source_tree || '6e0f3270306c9f8768a075b061476497e7dc1fb9' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.snapshot_sha }}
+          ref: ${{ inputs.snapshot_sha || 'f422eb4a94854b49349101812518552124978f6c' }}
           persist-credentials: false
       - name: Verify the source snapshot
         run: |
