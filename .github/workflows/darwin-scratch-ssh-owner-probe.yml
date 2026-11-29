@@ -1,0 +1,48 @@
+name: Darwin real SSH owner evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/runtime-architecture-20261129]
+    paths: [.github/workflows/darwin-scratch-ssh-owner-probe.yml, scripts/prepare-scratch-ssh-owner-probe.py, scripts/run-scratch-ssh-owner-probe.py]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      KHOR_BUILD_SOURCE: 9f051a4710453ee61e8a8d3219b04c7301d713c9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0f0b32de39be6468594e53db74dc226cf6098cac
+          path: snapshot
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Exercise the real finite owner through private SSH hops
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C snapshot rev-parse HEAD:source)" = 11e7aad3e5ec7c07dd9d3a48909c5d04b4a6c757
+          mkdir "$RUNNER_TEMP/scratch-ssh-evidence"
+          sw_vers > "$RUNNER_TEMP/scratch-ssh-evidence/os.txt"
+          python3 control/scripts/prepare-scratch-ssh-owner-probe.py "$GITHUB_WORKSPACE/snapshot/source" "$RUNNER_TEMP/scratch-ssh-crate"
+          cp "$RUNNER_TEMP/scratch-ssh-crate/source-hashes.json" "$RUNNER_TEMP/scratch-ssh-evidence/"
+          cargo metadata --manifest-path "$RUNNER_TEMP/scratch-ssh-crate/Cargo.toml" --format-version 1 > "$RUNNER_TEMP/scratch-ssh-evidence/metadata.json" 2> "$RUNNER_TEMP/scratch-ssh-evidence/resolve.log"
+          python3 control/scripts/prepare-owned-process-probe.py verify-lock "$GITHUB_WORKSPACE/snapshot/source" "$RUNNER_TEMP/scratch-ssh-crate" "$RUNNER_TEMP/scratch-ssh-evidence"
+          cargo build --locked --manifest-path "$RUNNER_TEMP/scratch-ssh-crate/Cargo.toml" > "$RUNNER_TEMP/scratch-ssh-evidence/build.log" 2>&1
+          python3 control/scripts/run-scratch-ssh-owner-probe.py "$RUNNER_TEMP/scratch-ssh-crate/target/debug/khor-owned-process-probe" "$RUNNER_TEMP/scratch-ssh-world" "$RUNNER_TEMP/scratch-ssh-evidence"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: darwin-scratch-ssh-owner
+          path: ${{ runner.temp }}/scratch-ssh-evidence
+          if-no-files-found: error
+          retention-days: 7
