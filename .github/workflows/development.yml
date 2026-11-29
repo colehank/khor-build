@@ -23,8 +23,6 @@ permissions:
 
 jobs:
   prepare:
-    outputs:
-      artifact_id: ${{ steps.source-package.outputs.artifact-id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -99,8 +97,7 @@ jobs:
           path: ${{ runner.temp }}/portable-evidence
           retention-days: 7
           if-no-files-found: warn
-      - id: source-package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dev-source
           path: ${{ runner.temp }}/source-package
@@ -110,30 +107,25 @@ jobs:
   development:
     needs: prepare
     concurrency:
-      group: mac-mini-worker
+      group: runtime-architecture-hosted-native
       cancel-in-progress: false
-    permissions:
-      actions: read
-      contents: read
-    runs-on: [khor-mac-mini, khor-dev]
+    permissions: {}
+    runs-on: macos-26
     timeout-minutes: 180
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
-      - name: Download the prepared source through the artifact API
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          ARTIFACT_ID: ${{ needs.prepare.outputs.artifact_id }}
-          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
-        run: |
-          set -euo pipefail
-          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
-          mkdir -p "$SOURCE_PACKAGE"
-          curl --fail --location --retry 2 --max-time 240 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" \
-            --output "$RUNNER_TEMP/dev-source.zip"
-          /usr/bin/python3 -m zipfile -e "$RUNNER_TEMP/dev-source.zip" "$SOURCE_PACKAGE"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
       - name: Run the development task under the shared build guard
         env:
           SOURCE_SHA: ${{ inputs.snapshot_sha }}
@@ -146,28 +138,39 @@ jobs:
           set -euo pipefail
           mkdir -p "$REPORT_DIR"
           cp "$SOURCE_PACKAGE/source.json" "$REPORT_DIR/source.json"
-          REPORT_DIR="$REPORT_DIR/cache-maintenance" /usr/bin/python3 "$SOURCE_PACKAGE/worker-storage.py" ensure-budget
-          /Users/z13/khor-builder/bin/run-build /usr/sbin/taskpolicy -a /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
-      - name: Preserve native text evidence in the job log
-        if: always()
-        env:
-          REPORT_DIR: ${{ runner.temp }}/dev-evidence
-        run: |
-          /usr/bin/python3 - <<'PYTHON'
-          import base64, hashlib, io, os, pathlib, tarfile
-          root = pathlib.Path(os.environ['REPORT_DIR'])
-          stream = io.BytesIO()
-          with tarfile.open(fileobj=stream, mode='w:gz') as archive:
-              for path in sorted(root.rglob('*')):
-                  if path.is_file() and path.suffix in ('.json', '.log', '.txt', '.sha256'):
-                      archive.add(path, arcname=str(path.relative_to(root)), recursive=False)
-          payload = stream.getvalue()
-          print('KHOR_NATIVE_EVIDENCE_BEGIN ' + hashlib.sha256(payload).hexdigest())
-          encoded = base64.b64encode(payload).decode('ascii')
-          for offset in range(0, len(encoded), 96):
-              print(encoded[offset:offset + 96])
-          print('KHOR_NATIVE_EVIDENCE_END')
+          builder_root="$RUNNER_TEMP/khor-builder"
+          mkdir -p "$builder_root/work" "$builder_root/cache/agent" "$builder_root/target"
+          printf 'export CARGO_TARGET_DIR=%q\n' "$builder_root/target" > "$builder_root/env.sh"
+          export HOSTED_BUILDER_ROOT="$builder_root"
+          export HOSTED_NATIVE_TARGET="$(rustc -vV | sed -n 's/^host: //p')"
+          python3 - <<'PYTHON'
+          import os, pathlib
+          root = pathlib.Path(os.environ['SOURCE_PACKAGE'])
+          target = os.environ['HOSTED_NATIVE_TARGET']
+          assert target in ('aarch64-apple-darwin', 'x86_64-apple-darwin')
+          for name in ('development.sh', 'native.sh'):
+              path = root / name
+              text = path.read_text().replace('/Users/z13/khor-builder', os.environ['HOSTED_BUILDER_ROOT'])
+              text = text.replace('/Users/z13/.gitconfig', os.environ['HOME'] + '/.gitconfig')
+              text = text.replace('aarch64-apple-darwin', target)
+              path.write_text(text)
           PYTHON
+          df -h "$RUNNER_TEMP"
+          /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: dev-evidence
+          path: ${{ runner.temp }}/dev-evidence
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success() && inputs.task == 'lab'
+        with:
+          name: dev-lab
+          path: ${{ runner.temp }}/dev-lab
+          if-no-files-found: error
+          retention-days: 3
 
   retire-snapshot:
     needs: [prepare, development]
