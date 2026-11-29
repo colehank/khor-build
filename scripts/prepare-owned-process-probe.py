@@ -3,7 +3,25 @@ import hashlib
 import json
 import shutil
 import sys
+import tomllib
 from pathlib import Path
+
+if sys.argv[1] == "verify-lock":
+    source, output, evidence = map(Path, sys.argv[2:])
+    def registry_rows(path):
+        return {(p["name"], p["version"], p.get("source"), p.get("checksum"))
+                for p in tomllib.loads(path.read_text())["package"] if p.get("source")}
+    expected = registry_rows(source / "Cargo.lock")
+    actual = registry_rows(output / "Cargo.lock")
+    extra = actual - expected
+    assert not extra, ("probe must use only registry identities in the product lock", sorted(extra))
+    shutil.copy2(output / "Cargo.lock", evidence / "Cargo.lock")
+    (evidence / "lock-verification.json").write_text(json.dumps({
+        "allRegistryPackagesMatchProductLock": True,
+        "registryPackages": len(actual),
+        "scope": "The standalone probe may prune unused workspace entries; the original source lock is unchanged",
+    }, indent=2) + "\n")
+    raise SystemExit(0)
 
 source, output = map(Path, sys.argv[1:])
 output.mkdir()
