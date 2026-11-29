@@ -311,6 +311,8 @@ run_tests native-file-handoff -p khor-gui-core --lib file_handoff::
 run_tests native-history-export -p khor-gui-core --lib history_export::
 run_tests desktop-device-edits -p khor-node --test ipc device_edit
 run_tests resident-device-api -p khor-gui-core --test device_edits
+run_tests desktop-connections -p khor-gui-core --test connections
+run_tests desktop-sync -p khor-gui-core --test resident_sync
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
