@@ -1,6 +1,9 @@
 name: Darwin owned exit evidence
 on:
   workflow_dispatch:
+  push:
+    branches: [verify/runtime-architecture-20261129]
+    paths: [.github/workflows/darwin-owned-exit-probe.yml, scripts/darwin-owned-exit-probe.c]
 permissions:
   contents: read
 jobs:
