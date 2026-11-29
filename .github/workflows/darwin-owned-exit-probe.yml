@@ -1,0 +1,29 @@
+name: Darwin owned exit evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Record actual waitid and group enumeration on owned children
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/owned-exit-evidence"
+          sw_vers > "$RUNNER_TEMP/owned-exit-evidence/os.txt"
+          clang --version > "$RUNNER_TEMP/owned-exit-evidence/compiler.txt"
+          clang -Wall -Wextra -O0 scripts/darwin-owned-exit-probe.c -lproc -o "$RUNNER_TEMP/owned-exit-probe"
+          "$RUNNER_TEMP/owned-exit-probe" > "$RUNNER_TEMP/owned-exit-evidence/observations.jsonl" 2> "$RUNNER_TEMP/owned-exit-evidence/stderr.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: darwin-owned-exit
+          path: ${{ runner.temp }}/owned-exit-evidence
+          if-no-files-found: error
+          retention-days: 7
