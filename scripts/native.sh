@@ -316,6 +316,7 @@ run_tests resident-device-api -p khor-gui-core --test device_edits
 run_tests desktop-connections -p khor-gui-core --test connections
 run_tests desktop-sync -p khor-gui-core --test resident_sync
 run_tests desktop-places -p khor-gui-core --test places
+run_tests local-ipc-wire-compatibility -p khor-node --lib ipc::client_tests::
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
