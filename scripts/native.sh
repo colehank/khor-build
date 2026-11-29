@@ -298,6 +298,8 @@ npm ci --prefix apps/agent
 (cd apps/agent && node build.mjs aarch64-apple-darwin "$KHOR_AGENT_BUNDLE")
 export KHOR_TEST_AGENT_BIN="$KHOR_AGENT_BUNDLE"
 run_tests runtime-update-domain -p khor-runtime -p khor-update
+run_tests sync-byte-and-version-contracts -p khor-sync --lib transfer::
+run_tests sync-document-integration -p khor-sync --test transfer --test transfer_lookup --test doc_outbound --test doc_receive --test doc_apply --test doc_resume
 run_tests acp-setup -p khor-node --lib acp_management::tests
 run_tests acp-process -p khor-node --lib acp_process::tests
 cargo test --locked -p khor-runtime actual_standalone_agent -- --ignored --nocapture --test-threads=1 2>&1 | tee "$REPORT_DIR/actual-agent-runtime.log"
@@ -313,6 +315,7 @@ run_tests desktop-device-edits -p khor-node --test ipc device_edit
 run_tests resident-device-api -p khor-gui-core --test device_edits
 run_tests desktop-connections -p khor-gui-core --test connections
 run_tests desktop-sync -p khor-gui-core --test resident_sync
+run_tests desktop-places -p khor-gui-core --test places
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
