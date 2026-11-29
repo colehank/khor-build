@@ -293,6 +293,7 @@ PYPROFILE
   full) ;;
   *) echo 'Unknown validation scope' >&2; exit 2 ;;
 esac
+python3 -m unittest discover -s scripts/tests -p test_native_provenance.py --verbose 2>&1 | tee "$REPORT_DIR/native-provenance-controls.log"
 npm ci --prefix apps/agent
 (cd apps/agent && node build.mjs aarch64-apple-darwin "$KHOR_AGENT_BUNDLE")
 export KHOR_TEST_AGENT_BIN="$KHOR_AGENT_BUNDLE"
@@ -308,6 +309,8 @@ run_tests full-khor-history -p khor-node --lib khor_agent::history::tests
 run_tests redacted-summary -p khor-node --lib khor_agent::updates::tests
 run_tests native-file-handoff -p khor-gui-core --lib file_handoff::
 run_tests native-history-export -p khor-gui-core --lib history_export::
+run_tests desktop-device-edits -p khor-node --test ipc device_edit
+run_tests resident-device-api -p khor-gui-core --test device_edits
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
