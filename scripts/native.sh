@@ -29,7 +29,7 @@ mkdir -p "$REPORT_DIR" /Users/z13/khor-builder/cache/agent
 python3 -B - "$REPORT_DIR/runtime-input-tests.json" <<'PREFLIGHT'
 from pathlib import Path
 import hashlib,json,sys
-paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs']
+paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs','apps/gui/core/tests/trust_owner.rs','crates/node/src/face_trust.rs','crates/node/src/face_trust_tests.rs','apps/gui/scripts/check-mobile-static.mjs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -332,6 +332,23 @@ grep -Fq 'PAIR_LOST_DELIVERY actual_authenticated_pair_frame=true accepted_once=
 grep -Fq 'PAIR_LOST_REPLY actual_pair_frame=true accepted_once=true no_second_identity=true' "$REPORT_DIR/desktop-pair-owner.log"
 grep -Fq 'PAIR_API supplied_arc=true original_pause_before_ticket=true no_alternate_root=true' "$REPORT_DIR/desktop-pair-owner.log"
 grep -Fq 'PAIR_LEGACY no_resident=true original_ticket_validation=true original_identity_path=true' "$REPORT_DIR/desktop-pair-owner.log"
+# Same21 constructor/owner/privacy controls as qualified Linux. Recovery
+# words remain on the explicit native command; no HTTP arm is introduced.
+cargo test --locked -p khor-gui-core --test trust_owner -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-trust-owner.log"
+grep -Eq '^test result: ok\. 21 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-trust-owner.log"
+grep -Fq 'TRUST_CLI_PAIR actual_stdin_ticket=true accepted_once=true pending_hint_kept=true no_client_identity=true' "$REPORT_DIR/desktop-trust-owner.log"
+grep -Fq 'TRUST_WORDS actual_typed_confirmation=true no_client_identity=true private_view_only=true' "$REPORT_DIR/desktop-trust-owner.log"
+grep -Fq 'TRUST_PRIVACY web_recovery_words_refused=true no_identity=true' "$REPORT_DIR/desktop-trust-owner.log"
+# Darwin executes the four portable real Node contracts. The actual FIFO
+# contract remains Linux-specific and is never reported as a native pass.
+cargo test --locked -p khor-node --lib face_trust::tests:: -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-trust-events.log"
+grep -Eq '^test result: ok\. 4 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-trust-events.log"
+grep -Fq 'TRUST_WIRE credentials_roundtrip=true debug_redacted=true bounded_named_reply=true' "$REPORT_DIR/resident-trust-events.log"
+grep -Fq 'TRUST_INVITE actual_mint_instant=true hashed_token_path=true paused_before_owner_and_ticket=true' "$REPORT_DIR/resident-trust-events.log"
+grep -Fq 'TRUST_WORDS_EFFECT actual_confirmation=true original_words_match=true only_unshown_cleared=true key_unchanged=true readers_woken=true' "$REPORT_DIR/resident-trust-events.log"
+grep -Fq 'TRUST_LEAVE actual_tombstone_persisted_before_sync=true authenticated_sync_wait=true cancelled_caller_keeps_owner=true final_table_persisted=true own_workspace_and_keys_kept=true' "$REPORT_DIR/resident-trust-events.log"
+run_tests original-trust-business -p khor-node --lib trust::tests::
+run_tests original-leave-business -p khor-node --lib tests::leaving_
 run_tests desktop-places -p khor-gui-core --test places
 run_tests desktop-import-owner -p khor-gui-core --test import_owner
 run_tests desktop-legacy-import-owner -p khor-gui-core --test legacy_import_owner
