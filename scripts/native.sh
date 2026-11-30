@@ -324,12 +324,19 @@ run_tests local-ipc-wire-compatibility -p khor-node --lib ipc::client_tests::
 # the whole existing Web suites and device-version/trust regressions.
 run_tests file-text-json-compat -p khor-gui-core --lib api::file_text_json_tests::
 grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/file-text-json-compat.log"
-run_tests web-shared-runtime -p khor-web --lib
-run_tests web-http-face -p khor-web --test face
 run_tests inventory-device-version -p khor-node --lib doc_transfer_state::
 run_tests inventory-trust -p khor-node --lib trust::
+run_tests desktop-account-owner -p khor-gui-core --test account_owner
+grep -Eq '^test result: ok\. 7 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-owner.log"
+run_tests desktop-account-cancel -p khor-gui-core --test account_cancel
+grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-cancel.log"
+run_tests resident-account-events -p khor-node --lib face_accounts::tests::
+grep -Eq '^test result: ok\. 2 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-account-events.log"
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
+# khor-web embeds the real frontend; its build script requires this dist.
+run_tests web-shared-runtime -p khor-web --lib
+run_tests web-http-face -p khor-web --test face
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
 if [[ -f apps/gui/src-tauri/src/app_companions.rs ]]; then
   cargo test --locked -p khor-gui --lib app_companions -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-component-contracts.log"
