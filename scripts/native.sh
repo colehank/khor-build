@@ -29,7 +29,7 @@ mkdir -p "$REPORT_DIR" /Users/z13/khor-builder/cache/agent
 python3 -B - "$REPORT_DIR/runtime-input-tests.json" <<'PREFLIGHT'
 from pathlib import Path
 import hashlib,json,sys
-paths=['apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs']
+paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -323,6 +323,15 @@ run_tests desktop-device-edits -p khor-node --test ipc device_edit
 run_tests resident-device-api -p khor-gui-core --test device_edits
 run_tests desktop-connections -p khor-gui-core --test connections
 run_tests desktop-sync -p khor-gui-core --test resident_sync
+# Existing Pair wire stays unchanged; same8 qualified Linux routing controls.
+cargo test --locked -p khor-gui-core --test resident_pair -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-pair-owner.log"
+grep -Eq '^test result: ok\. 8 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-pair-owner.log"
+grep -Fq 'PAIR_OWNER actual_initialization_gate=true authenticated_pair_frame=true client_initialization_bypassed=true' "$REPORT_DIR/desktop-pair-owner.log"
+grep -Fq 'PAIR_REPLY actual_authenticated_pair_frame=true returned_resident_name=true accepted_once=true' "$REPORT_DIR/desktop-pair-owner.log"
+grep -Fq 'PAIR_LOST_DELIVERY actual_authenticated_pair_frame=true accepted_once=true reply_lost=true' "$REPORT_DIR/desktop-pair-owner.log"
+grep -Fq 'PAIR_LOST_REPLY actual_pair_frame=true accepted_once=true no_second_identity=true' "$REPORT_DIR/desktop-pair-owner.log"
+grep -Fq 'PAIR_API supplied_arc=true original_pause_before_ticket=true no_alternate_root=true' "$REPORT_DIR/desktop-pair-owner.log"
+grep -Fq 'PAIR_LEGACY no_resident=true original_ticket_validation=true original_identity_path=true' "$REPORT_DIR/desktop-pair-owner.log"
 run_tests desktop-places -p khor-gui-core --test places
 run_tests desktop-import-owner -p khor-gui-core --test import_owner
 run_tests desktop-legacy-import-owner -p khor-gui-core --test legacy_import_owner
