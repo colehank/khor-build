@@ -129,6 +129,24 @@ jobs:
         with:
           name: dev-source
           path: ${{ runner.temp }}/source-package
+      - name: Identify the hosted native cache
+        id: native-cache
+        run: |
+          set -euo pipefail
+          lock_sha=$(git --git-dir="$RUNNER_TEMP/source-package/source.git" rev-parse HEAD:Cargo.lock)
+          [[ "$lock_sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "lock=$lock_sha" >> "$GITHUB_OUTPUT"
+      - name: Restore hosted native build dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/khor-builder/target
+          key: runtime-native-v1-${{ runner.os }}-${{ runner.arch }}-rust195-debug0-${{ steps.native-cache.outputs.lock }}-${{ inputs.snapshot_sha }}
+          restore-keys: |
+            runtime-native-v1-${{ runner.os }}-${{ runner.arch }}-rust195-debug0-${{ steps.native-cache.outputs.lock }}-
+        # Every checkout and all actual tests/provenance still run on cache hits.
       - name: Run the development task under the shared build guard
         env:
           SOURCE_SHA: ${{ inputs.snapshot_sha }}

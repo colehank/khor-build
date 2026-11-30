@@ -30,6 +30,7 @@ python3 -B - "$REPORT_DIR/runtime-input-tests.json" <<'PREFLIGHT'
 from pathlib import Path
 import hashlib,json,sys
 paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs','apps/gui/core/tests/trust_owner.rs','crates/node/src/face_trust.rs','crates/node/src/face_trust_tests.rs','apps/gui/scripts/check-mobile-static.mjs','apps/gui/core/tests/journal_owner.rs','apps/gui/core/tests/journal_resident.rs','crates/node/src/face_reads_journal_tests.rs','crates/node/src/face_reads.rs','crates/node/src/journal.rs','crates/node/src/ipc.rs','crates/cli/tests/add_ssh.rs','scripts/check-ssh-install.py','apps/gui/core/tests/journal_report_owner.rs','crates/node/src/face_journal_report.rs','crates/node/src/face_journal_report_tests.rs','crates/commands/src/lib.rs','apps/gui/core/src/api.rs']
+paths += ['apps/gui/core/tests/usage_agents_owner.rs', 'apps/gui/core/tests/usage_agents_resident.rs', 'crates/node/src/face_reads_usage_agents_tests.rs', 'apps/gui/core/tests/face_choices_owner.rs', 'apps/gui/core/tests/face_choices_resident.rs', 'crates/node/src/face_reads_face_choices_tests.rs', 'apps/gui/core/src/lib.rs', 'apps/gui/src-tauri/src/lib.rs', 'crates/node/src/link.rs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -385,6 +386,36 @@ grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/reside
 grep -Fq 'JOURNAL_WIRE actual_round_trip=true original_frame_limit=true bounded_encoder=true' "$REPORT_DIR/resident-journal-events.log"
 grep -Fq 'JOURNAL_GATE actual_os_fence=true original_files_and_format=true supplied_owner=true' "$REPORT_DIR/resident-journal-events.log"
 grep -Fq 'JOURNAL_EXPIRED original_deadline=true no_physical_admission=true no_queued_request=true' "$REPORT_DIR/resident-journal-events.log"
+# Same qualified Linux owner boundaries, plus Darwin's portable physical
+# controls. The Linux-only blocked-registry worker remains separately recorded.
+cargo test --locked -p khor-gui-core --test usage_agents_owner -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-usage-agents-owner.log"
+grep -Eq '^test result: ok\. 12 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-usage-agents-owner.log"
+cargo test --locked -p khor-gui-core --test usage_agents_resident -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-usage-agents-resident.log"
+grep -Eq '^test result: ok\. 2 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-usage-agents-resident.log"
+grep -Fq 'USAGE_AGENTS_REAL_TCP actual_capability10=true actual_os_constructor_fence=true actual_api_full_history_models_and_agents=true same_owner_and_identity=true' "$REPORT_DIR/desktop-usage-agents-resident.log"
+grep -Fq 'USAGE_AGENTS_REAL_AUTH both_actual_tcp_bad_cookies_refused=true actual_api_after_refusal=true same_owner=true' "$REPORT_DIR/desktop-usage-agents-resident.log"
+test "$(grep -Fc 'USAGE_AGENTS_RESIDENT_CLEANUP actual_serve_joined=true actual_tcp_closed=true' "$REPORT_DIR/desktop-usage-agents-resident.log")" = 2
+cargo test --locked -p khor-node --lib face_reads::usage_agents_owner_tests:: -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-usage-agents-events.log"
+grep -Eq '^test result: ok\. 5 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-usage-agents-events.log"
+grep -Fq 'USAGE_AGENTS_WIRE actual_round_trip=true original_all_fields=true original_frame_limit=true bounded_encoder=true old_hops_bytes=true' "$REPORT_DIR/resident-usage-agents-events.log"
+grep -Fq 'USAGE_AGENTS_GATE actual_os_constructor_fence=true real_two_historical_days=true real_named_and_unnamed_models=true original_defaults_and_override=true supplied_owner=true' "$REPORT_DIR/resident-usage-agents-events.log"
+grep -Fq 'USAGE_AGENTS_EXPIRED original_absolute_deadline=true no_physical_admission=true no_queued_request=true' "$REPORT_DIR/resident-usage-agents-events.log"
+grep -Fq 'USAGE_AGENTS_COMPAT_WAIT public_standalone=true actual_locked_registry=true beyond_resident_five_seconds=true original_rows_after_release=true physical_seats_restored=true' "$REPORT_DIR/resident-usage-agents-events.log"
+grep -Fq 'USAGE_AGENTS_CANCEL eight_actual_waiters=true ninth_busy=true cancelled_queue_restored=true actual_other_owner_read=true no_physical_seat_leaked=true' "$REPORT_DIR/resident-usage-agents-events.log"
+run_tests original-usage-business -p khor-node --test usage
+grep -Eq '^test result: ok\. 4 passed; 0 failed; 0 ignored;' "$REPORT_DIR/original-usage-business.log"
+cargo test --locked -p khor-gui-core --test face_choices_owner -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-face-choices-owner.log"
+grep -Eq '^test result: ok\. 11 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-face-choices-owner.log"
+cargo test --locked -p khor-gui-core --test face_choices_resident -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-face-choices-resident.log"
+grep -Eq '^test result: ok\. 2 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-face-choices-resident.log"
+grep -Fq 'FACE_CHOICES_REAL_TCP actual_capability10=true actual_os_constructor_fence=true complete_actual_nondefault_previews=true actual_empty_and_explicit_target=true same_owner_and_identity=true' "$REPORT_DIR/desktop-face-choices-resident.log"
+grep -Fq 'FACE_CHOICES_REAL_AUTH actual_tcp_bad_cookie_refused=true original_owner_keeps_answering=true' "$REPORT_DIR/desktop-face-choices-resident.log"
+test "$(grep -Fc 'FACE_CHOICES_RESIDENT_CLEANUP actual_serve_joined=true actual_tcp_closed=true' "$REPORT_DIR/desktop-face-choices-resident.log")" = 2
+cargo test --locked -p khor-node --lib face_reads::face_choices_owner_tests:: -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-face-choices-events.log"
+grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-face-choices-events.log"
+grep -Fq 'FACE_CHOICES_WIRE actual_nondefault_face=true original_all_fields=true original_empty_and_unknown_target=true original_frame_limit=true bounded_encoder=true' "$REPORT_DIR/resident-face-choices-events.log"
+grep -Fq 'FACE_CHOICES_DEADLINE actual_public_resident_query=true real_four_seats_held=true absolute_deadline=true queued_caller_not_detached=true waiting_and_physical_seats_restored=true' "$REPORT_DIR/resident-face-choices-events.log"
+grep -Fq 'FACE_CHOICES_REQUEST_LIMIT original_frame_limit=true oversized_request_no_identity=true' "$REPORT_DIR/resident-face-choices-events.log"
 run_tests original-trust-business -p khor-node --lib trust::tests::
 run_tests original-leave-business -p khor-node --lib tests::leaving_
 run_tests desktop-places -p khor-gui-core --test places
