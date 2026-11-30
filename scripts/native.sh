@@ -320,6 +320,14 @@ run_tests desktop-import-owner -p khor-gui-core --test import_owner
 run_tests desktop-legacy-import-owner -p khor-gui-core --test legacy_import_owner
 run_tests desktop-write-reply-loss -p khor-node --test ipc a_lost_
 run_tests local-ipc-wire-compatibility -p khor-node --lib ipc::client_tests::
+# Current runtime-architecture candidates: execute the new JSON control,
+# the whole existing Web suites and device-version/trust regressions.
+run_tests file-text-json-compat -p khor-gui-core --lib api::file_text_json_tests::
+grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/file-text-json-compat.log"
+run_tests web-shared-runtime -p khor-web --lib
+run_tests web-http-face -p khor-web --test face
+run_tests inventory-device-version -p khor-node --lib doc_transfer_state::
+run_tests inventory-trust -p khor-node --lib trust::
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
