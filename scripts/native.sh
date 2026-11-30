@@ -29,7 +29,7 @@ mkdir -p "$REPORT_DIR" /Users/z13/khor-builder/cache/agent
 python3 -B - "$REPORT_DIR/runtime-input-tests.json" <<'PREFLIGHT'
 from pathlib import Path
 import hashlib,json,sys
-paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs','apps/gui/core/tests/trust_owner.rs','crates/node/src/face_trust.rs','crates/node/src/face_trust_tests.rs','apps/gui/scripts/check-mobile-static.mjs']
+paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs','apps/gui/core/tests/trust_owner.rs','crates/node/src/face_trust.rs','crates/node/src/face_trust_tests.rs','apps/gui/scripts/check-mobile-static.mjs','apps/gui/core/tests/journal_owner.rs','apps/gui/core/tests/journal_resident.rs','crates/node/src/face_reads_journal_tests.rs','crates/node/src/face_reads.rs','crates/node/src/journal.rs','crates/node/src/ipc.rs','crates/cli/tests/add_ssh.rs','scripts/check-ssh-install.py']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -347,6 +347,27 @@ grep -Fq 'TRUST_WIRE credentials_roundtrip=true debug_redacted=true bounded_name
 grep -Fq 'TRUST_INVITE actual_mint_instant=true hashed_token_path=true paused_before_owner_and_ticket=true' "$REPORT_DIR/resident-trust-events.log"
 grep -Fq 'TRUST_WORDS_EFFECT actual_confirmation=true original_words_match=true only_unshown_cleared=true key_unchanged=true readers_woken=true' "$REPORT_DIR/resident-trust-events.log"
 grep -Fq 'TRUST_LEAVE actual_tombstone_persisted_before_sync=true authenticated_sync_wait=true cancelled_caller_keeps_owner=true final_table_persisted=true own_workspace_and_keys_kept=true' "$REPORT_DIR/resident-trust-events.log"
+# Exact stable journal owner, real resident TCP and portable physical controls.
+# Linux FIFO and postaccept-fence tests remain separately recorded Linux tests.
+cargo test --locked -p khor-gui-core --test journal_owner -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-journal-owner.log"
+grep -Eq '^test result: ok\. 9 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-journal-owner.log"
+grep -Fq 'JOURNAL_OWNER authenticated_once=true original_arguments=true no_client_identity=true original_json_shape=true' "$REPORT_DIR/desktop-journal-owner.log"
+grep -Fq 'JOURNAL_LOST authenticated_once=true no_client_identity=true' "$REPORT_DIR/desktop-journal-owner.log"
+grep -Fq 'JOURNAL_ARC actual_files=true original_filter_and_shape=true supplied_owner=true' "$REPORT_DIR/desktop-journal-owner.log"
+grep -Fq 'JOURNAL_LEGACY original_files=true unsupported_operation_not_sent=true' "$REPORT_DIR/desktop-journal-owner.log"
+grep -Fq 'JOURNAL_STANDALONE actual_files=true torn_tail_skipped=true original_filter_and_shape=true' "$REPORT_DIR/desktop-journal-owner.log"
+grep -Fq 'JOURNAL_LARGE explicit_read_compatibility=true actual_files=true authenticated_once=true' "$REPORT_DIR/desktop-journal-owner.log"
+cargo test --locked -p khor-gui-core --test journal_resident -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-journal-resident.log"
+grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-journal-resident.log"
+grep -Fq 'JOURNAL_REAL_TCP actual_capability7=true actual_os_constructor_fence=true actual_api_rows=true original_fields_and_filter=true same_owner_and_identity=true' "$REPORT_DIR/desktop-journal-resident.log"
+grep -Fq 'JOURNAL_REAL_AUTH actual_tcp_wrong_cookie_refused=true actual_api_after_refusal=true same_owner=true' "$REPORT_DIR/desktop-journal-resident.log"
+grep -Fq 'JOURNAL_REAL_LARGE actual_resident_frame_overflow=true original_frame_limit=true explicit_local_read_fallback=true all_original_rows=true same_owner_and_identity=true' "$REPORT_DIR/desktop-journal-resident.log"
+test "$(grep -Fc 'JOURNAL_RESIDENT_CLEANUP actual_serve_joined=true actual_tcp_closed=true' "$REPORT_DIR/desktop-journal-resident.log")" = 3
+cargo test --locked -p khor-node --lib face_reads::journal_owner_tests:: -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-journal-events.log"
+grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-journal-events.log"
+grep -Fq 'JOURNAL_WIRE actual_round_trip=true original_frame_limit=true bounded_encoder=true' "$REPORT_DIR/resident-journal-events.log"
+grep -Fq 'JOURNAL_GATE actual_os_fence=true original_files_and_format=true supplied_owner=true' "$REPORT_DIR/resident-journal-events.log"
+grep -Fq 'JOURNAL_EXPIRED original_deadline=true no_physical_admission=true no_queued_request=true' "$REPORT_DIR/resident-journal-events.log"
 run_tests original-trust-business -p khor-node --lib trust::tests::
 run_tests original-leave-business -p khor-node --lib tests::leaving_
 run_tests desktop-places -p khor-gui-core --test places
