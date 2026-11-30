@@ -331,7 +331,8 @@ grep -Eq '^test result: ok\. 7 passed; 0 failed; 0 ignored;' "$REPORT_DIR/deskto
 run_tests desktop-account-cancel -p khor-gui-core --test account_cancel
 grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-cancel.log"
 run_tests resident-account-events -p khor-node --lib face_accounts::tests::
-grep -Eq '^test result: ok\. 2 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-account-events.log"
+grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-account-events.log"
+grep -Eq '^test face_accounts::tests::cancelled_legacy_account_root_admission_never_registers_after_release \.\.\. ok$' "$REPORT_DIR/resident-account-events.log"
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 # khor-web embeds the real frontend; its build script requires this dist.
