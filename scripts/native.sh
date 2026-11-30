@@ -330,9 +330,22 @@ run_tests desktop-account-owner -p khor-gui-core --test account_owner
 grep -Eq '^test result: ok\. 7 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-owner.log"
 run_tests desktop-account-cancel -p khor-gui-core --test account_cancel
 grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-cancel.log"
-run_tests resident-account-events -p khor-node --lib face_accounts::tests::
+cargo test --locked -p khor-node --lib face_accounts::tests:: -- --nocapture --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-account-events.log"
 grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-account-events.log"
 grep -Eq '^test face_accounts::tests::cancelled_legacy_account_root_admission_never_registers_after_release \.\.\. ok$' "$REPORT_DIR/resident-account-events.log"
+grep -Fq 'ACCOUNT_ADMISSION_CANCEL actual_root_permit=true first_poll_pending=true no_late_registration=true foreign_owner_thread=true' "$REPORT_DIR/resident-account-events.log"
+# Network preferences share the same existing owner; actual disk and download
+# cancellation/conflict checks run in the selected node test binary on Darwin.
+node --input-type=module -e 'import { checkMobileSources } from "./apps/gui/scripts/check-mobile-static.mjs"; const errors=checkMobileSources("apps/gui");console.log(JSON.stringify({errors,count:errors.length}));if(errors.length)process.exit(1);' >"$REPORT_DIR/network-mobile-static.json"
+run_tests desktop-network-owner -p khor-gui-core --test network_owner
+grep -Eq '^test result: ok\. 7 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-network-owner.log"
+cargo test --locked -p khor-node --lib face_network::tests:: -- --nocapture --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-network-events.log"
+grep -Eq '^test result: ok\. 6 passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-network-events.log"
+grep -Fq 'NETWORK_IMPORT actual_commit=true intervening_choice_preserved=true fresh_revision=true active_plan_unchanged=true' "$REPORT_DIR/resident-network-events.log"
+grep -Fq 'NETWORK_FETCH_CANCEL actual_await=true ninth_waiter_busy=true no_late_write=true seats_restored=true' "$REPORT_DIR/resident-network-events.log"
+grep -Fq 'NETWORK_UNCONFIRMED actual_persisted_write=true reply_observation_failed=true readers_woken=true' "$REPORT_DIR/resident-network-events.log"
+run_tests network-configuration -p khor-node --lib network_configuration::tests::
+grep -Eq '^test result: ok\. 3 passed; 0 failed; 0 ignored;' "$REPORT_DIR/network-configuration.log"
 npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 # khor-web embeds the real frontend; its build script requires this dist.
