@@ -26,6 +26,14 @@ test "$(git -C "$source_dir" rev-parse HEAD)" = "$SOURCE_SHA"
 cd "$source_dir"
 export KHOR_BUILD_SOURCE="$SOURCE_SHA"
 mkdir -p "$REPORT_DIR" /Users/z13/khor-builder/cache/agent
+python3 -B - "$REPORT_DIR/runtime-input-tests.json" <<'PREFLIGHT'
+from pathlib import Path
+import hashlib,json,sys
+paths=['apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs']
+missing=[p for p in paths if not Path(p).is_file()]
+Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
+assert not missing,('Required runtime test sources absent',missing)
+PREFLIGHT
 export KHOR_AGENT_BUNDLE=/Users/z13/khor-builder/cache/agent/khor-agent-native
 export KHOR_TEST_AGENT_BIN="$KHOR_AGENT_BUNDLE"
 export KHOR_TEST_MCP_EXECUTABLE="$CARGO_TARGET_DIR/debug/khor"
