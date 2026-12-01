@@ -31,6 +31,7 @@ from pathlib import Path
 import hashlib,json,sys
 paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs','apps/gui/core/tests/trust_owner.rs','crates/node/src/face_trust.rs','crates/node/src/face_trust_tests.rs','apps/gui/scripts/check-mobile-static.mjs','apps/gui/core/tests/journal_owner.rs','apps/gui/core/tests/journal_resident.rs','crates/node/src/face_reads_journal_tests.rs','crates/node/src/face_reads.rs','crates/node/src/journal.rs','crates/node/src/ipc.rs','crates/cli/tests/add_ssh.rs','scripts/check-ssh-install.py','apps/gui/core/tests/journal_report_owner.rs','crates/node/src/face_journal_report.rs','crates/node/src/face_journal_report_tests.rs','crates/commands/src/lib.rs','apps/gui/core/src/api.rs']
 paths += ['apps/gui/core/tests/usage_agents_owner.rs', 'apps/gui/core/tests/usage_agents_resident.rs', 'crates/node/src/face_reads_usage_agents_tests.rs', 'apps/gui/core/tests/face_choices_owner.rs', 'apps/gui/core/tests/face_choices_resident.rs', 'crates/node/src/face_reads_face_choices_tests.rs', 'apps/gui/core/src/lib.rs', 'apps/gui/src-tauri/src/lib.rs', 'crates/node/src/link.rs']
+paths += ['crates/web/src/response_body.rs','crates/web/src/response_body_tests.rs','crates/web/src/http_transport.rs','crates/web/src/lib.rs','crates/web/tests/large_document_memory.rs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -453,6 +454,12 @@ npm ci --prefix apps/gui
 npm run build --prefix apps/gui
 # khor-web embeds the real frontend; its build script requires this dist.
 run_tests web-shared-runtime -p khor-web --lib
+grep -Eq '^test result: ok\. 32 passed; 0 failed; 0 ignored;' "$REPORT_DIR/web-shared-runtime.log"
+grep -Fq 'response_body::tests::captured_file_chunks_preserve_legacy_bytes_length_and_escaping ... ok' "$REPORT_DIR/web-shared-runtime.log"
+grep -Fq 'response_body::tests::cancelled_body_keeps_its_seat_in_an_outstanding_frame_and_its_clone ... ok' "$REPORT_DIR/web-shared-runtime.log"
+grep -Fq 'response_body::tests::last_frame_holds_the_seat_after_the_body_reports_eof ... ok' "$REPORT_DIR/web-shared-runtime.log"
+grep -Fq 'response_body::tests::cancelling_before_the_first_frame_returns_the_seat ... ok' "$REPORT_DIR/web-shared-runtime.log"
+grep -Fq 'response_body::tests::serialization_failure_cannot_return_a_partial_http_reply ... ok' "$REPORT_DIR/web-shared-runtime.log"
 run_tests web-http-face -p khor-web --test face
 cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-update-contracts.log"
 if [[ -f apps/gui/src-tauri/src/app_companions.rs ]]; then
