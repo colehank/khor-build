@@ -32,6 +32,7 @@ import hashlib,json,sys
 paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner.rs','apps/gui/core/tests/account_owner.rs','apps/gui/core/tests/account_registration.rs','apps/gui/core/tests/account_cancel.rs','crates/node/src/face_network_tests.rs','crates/node/src/face_accounts_tests.rs','apps/gui/core/tests/trust_owner.rs','crates/node/src/face_trust.rs','crates/node/src/face_trust_tests.rs','apps/gui/scripts/check-mobile-static.mjs','apps/gui/core/tests/journal_owner.rs','apps/gui/core/tests/journal_resident.rs','crates/node/src/face_reads_journal_tests.rs','crates/node/src/face_reads.rs','crates/node/src/journal.rs','crates/node/src/ipc.rs','crates/cli/tests/add_ssh.rs','scripts/check-ssh-install.py','apps/gui/core/tests/journal_report_owner.rs','crates/node/src/face_journal_report.rs','crates/node/src/face_journal_report_tests.rs','crates/commands/src/lib.rs','apps/gui/core/src/api.rs']
 paths += ['apps/gui/core/tests/usage_agents_owner.rs', 'apps/gui/core/tests/usage_agents_resident.rs', 'crates/node/src/face_reads_usage_agents_tests.rs', 'apps/gui/core/tests/face_choices_owner.rs', 'apps/gui/core/tests/face_choices_resident.rs', 'crates/node/src/face_reads_face_choices_tests.rs', 'apps/gui/core/src/lib.rs', 'apps/gui/src-tauri/src/lib.rs', 'crates/node/src/link.rs']
 paths += ['crates/web/src/response_body.rs','crates/web/src/response_body_tests.rs','crates/web/src/http_transport.rs','crates/web/src/lib.rs','crates/web/tests/large_document_memory.rs']
+paths += ['apps/gui/core/tests/quota_owner.rs', 'apps/gui/core/tests/subscription_owner.rs', 'apps/gui/core/tests/recognition_owner.rs', 'apps/gui/core/tests/command_tables.rs', 'apps/gui/core/tests/doctor_owner.rs', 'apps/gui/core/tests/doctor_frames.rs', 'apps/gui/core/tests/accounts_cli.rs', 'apps/gui/core/tests/accounts_cli_resident.rs', 'crates/node/src/face_accounts.rs', 'crates/node/src/face_accounts_cli_tests.rs', 'crates/node/src/face_doctor.rs', 'crates/node/src/doctor.rs', 'crates/node/src/doctor_execution.rs', 'crates/node/src/doctor_owner_tests.rs', 'crates/node/src/code.rs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -430,6 +431,21 @@ run_tests file-text-json-compat -p khor-gui-core --lib api::file_text_json_tests
 grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/file-text-json-compat.log"
 run_tests inventory-device-version -p khor-node --lib doc_transfer_state::
 run_tests inventory-trust -p khor-node --lib trust::
+# Latest owner paths on this exact snapshot. Linux-only CLI/process tests
+# stay in the Linux qualification; never count their zero-test Mac targets.
+run_tests desktop-command-tables -p khor-gui-core --test command_tables
+run_tests desktop-recognition-owner -p khor-gui-core --test recognition_owner
+run_tests desktop-quota-owner -p khor-gui-core --test quota_owner
+run_tests desktop-subscription-owner -p khor-gui-core --test subscription_owner
+run_tests desktop-doctor-owner -p khor-gui-core --test doctor_owner
+grep -Eq '^test result: ok\. 14 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-doctor-owner.log"
+cargo test --locked -p khor-gui-core --test doctor_frames -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/doctor-future-layout.log"
+grep -Eq '^test result: ok\. 1 passed; 0 failed; 0 ignored;' "$REPORT_DIR/doctor-future-layout.log"
+grep -Fq 'DOCTOR_FUTURE_FRAMES ' "$REPORT_DIR/doctor-future-layout.log"
+cargo test --locked -p khor-node --lib doctor:: -- --show-output --test-threads=1 2>&1 | tee "$REPORT_DIR/resident-doctor-events.log"
+grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-doctor-events.log"
+grep -Fq 'DOCTOR_WIRE original_fields_and_four_states=true named_bounded_frame=true original_hops_bytes=true thirty_second_handoff_budget=true' "$REPORT_DIR/resident-doctor-events.log"
+grep -Fq 'DOCTOR_RESIDENT actual_authenticated_handoff=true nonhosting_nine_rows=true constructor_fence=true withdrawn_port_direct_facts=true same_endpoint=true normal_close=true' "$REPORT_DIR/resident-doctor-events.log"
 run_tests desktop-account-owner -p khor-gui-core --test account_owner
 grep -Eq '^test result: ok\. 7 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-owner.log"
 run_tests desktop-account-cancel -p khor-gui-core --test account_cancel
