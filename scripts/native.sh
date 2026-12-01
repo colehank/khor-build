@@ -5,6 +5,7 @@ python3 -c 'import hashlib,sys; assert sys.version_info >= (3,11) and hasattr(ha
 export GIT_CONFIG_GLOBAL=/dev/null
 export CARGO_TERM_COLOR=never
 export CARGO_HTTP_MULTIPLEXING=false
+unset RUST_MIN_STACK TOKIO_WORKER_THREADS
 if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
   echo 'source_sha must be a full lowercase Git commit SHA' >&2
   exit 2
@@ -33,6 +34,7 @@ paths=['apps/gui/core/tests/resident_pair.rs','apps/gui/core/tests/network_owner
 paths += ['apps/gui/core/tests/usage_agents_owner.rs', 'apps/gui/core/tests/usage_agents_resident.rs', 'crates/node/src/face_reads_usage_agents_tests.rs', 'apps/gui/core/tests/face_choices_owner.rs', 'apps/gui/core/tests/face_choices_resident.rs', 'crates/node/src/face_reads_face_choices_tests.rs', 'apps/gui/core/src/lib.rs', 'apps/gui/src-tauri/src/lib.rs', 'crates/node/src/link.rs']
 paths += ['crates/web/src/response_body.rs','crates/web/src/response_body_tests.rs','crates/web/src/http_transport.rs','crates/web/src/lib.rs','crates/web/tests/large_document_memory.rs']
 paths += ['apps/gui/core/tests/quota_owner.rs', 'apps/gui/core/tests/subscription_owner.rs', 'apps/gui/core/tests/recognition_owner.rs', 'apps/gui/core/tests/command_tables.rs', 'apps/gui/core/tests/doctor_owner.rs', 'apps/gui/core/tests/doctor_frames.rs', 'apps/gui/core/tests/accounts_cli.rs', 'apps/gui/core/tests/accounts_cli_resident.rs', 'crates/node/src/face_accounts.rs', 'crates/node/src/face_accounts_cli_tests.rs', 'crates/node/src/face_doctor.rs', 'crates/node/src/doctor.rs', 'crates/node/src/doctor_execution.rs', 'crates/node/src/doctor_owner_tests.rs', 'crates/node/src/code.rs']
+paths += ['apps/gui/core/tests/machine_log_owner.rs', 'apps/gui/core/tests/machine_log_resident.rs', 'crates/node/src/face_machine_log.rs', 'crates/node/src/face_machine_log_tests.rs', 'crates/node/src/face_machine_log/wire.rs', 'crates/node/src/local_metadata.rs', 'crates/node/src/local_metadata_tests.rs', 'apps/gui/core/tests/resident_metadata.rs', 'crates/node/src/client.rs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -446,6 +448,11 @@ cargo test --locked -p khor-node --lib doctor:: -- --show-output --test-threads=
 grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored;' "$REPORT_DIR/resident-doctor-events.log"
 grep -Fq 'DOCTOR_WIRE original_fields_and_four_states=true named_bounded_frame=true original_hops_bytes=true thirty_second_handoff_budget=true' "$REPORT_DIR/resident-doctor-events.log"
 grep -Fq 'DOCTOR_RESIDENT actual_authenticated_handoff=true nonhosting_nine_rows=true constructor_fence=true withdrawn_port_direct_facts=true same_endpoint=true normal_close=true' "$REPORT_DIR/resident-doctor-events.log"
+# Current published metadata wrappers and complete log-owner product source.
+# The Linux-only published/FIFO targets above are identity inputs, not Mac
+# execution claims. Keep default stacks and run all portable log controls.
+run_tests desktop-machine-log-owner -p khor-gui-core --test machine_log_owner
+grep -Eq '^test result: ok\. 22 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-machine-log-owner.log"
 run_tests desktop-account-owner -p khor-gui-core --test account_owner
 grep -Eq '^test result: ok\. 7 passed; 0 failed; 0 ignored;' "$REPORT_DIR/desktop-account-owner.log"
 run_tests desktop-account-cancel -p khor-gui-core --test account_cancel
