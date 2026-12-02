@@ -35,6 +35,9 @@ def package_check(apk, report):
         assert lib_dirs == {"x86_64"}, lib_dirs
         assert "lib/x86_64/libkhor_gui.so" in entries, [name for name in entries if name.endswith(".so")]
         assert not {PurePosixPath(name).name for name in entries} & FORBIDDEN
+        verifier_class = b"Lorg/rustls/platformverifier/CertificateVerifier;"
+        assert any(verifier_class in bundle.read(name) for name in entries
+                   if re.fullmatch(r"classes[0-9]*\.dex", name)), "Android platform verifier class is missing"
     tools = sorted(Path(os.environ["ANDROID_HOME"], "build-tools").glob("35*/aapt"))
     assert tools and tools[-1].is_file()
     manifest = subprocess.check_output([tools[-1], "dump", "badging", apk], text=True, timeout=30)
@@ -49,7 +52,8 @@ def package_check(apk, report):
     write(report / "apk.json", {"sha256": digest(apk), "bytes": apk.stat().st_size,
                                 "nativeLibraries": sorted(name for name in entries if name.endswith(".so")),
                                 "package": PACKAGE, "activity": activity[1], "abi": sorted(lib_dirs),
-                                "desktopExecutables": [], "fileProviderClass": "cloud.khor.files.KhorFileProvider"})
+                                "desktopExecutables": [], "fileProviderClass": "cloud.khor.files.KhorFileProvider",
+                                "platformVerifierClass": "org.rustls.platformverifier.CertificateVerifier"})
 
 
 def wait(description, check, seconds):
