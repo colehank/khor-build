@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -111,6 +111,7 @@ jobs:
           if-no-files-found: error
 
   development:
+    if: inputs.task != 'windows-installed'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -200,8 +201,101 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  windows-installed:
+    if: inputs.task == 'windows-installed'
+    needs: prepare
+    runs-on: windows-2022
+    permissions: {}
+    timeout-minutes: 300
+    concurrency:
+      group: runtime-architecture-hosted-windows
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.14
+      - name: Materialize the verified source in an isolated Windows job
+        shell: pwsh
+        env:
+          SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'source-package'
+          $receipt = Get-Content "$package/source.json" -Raw | ConvertFrom-Json
+          if ($receipt.snapshot_commit -ne $env:SNAPSHOT) { throw 'Snapshot mismatch' }
+          git -c core.longpaths=true clone --config core.autocrlf=false --config core.longpaths=true --no-hardlinks "$package/source.git" product
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git -C product rev-parse HEAD) -ne $receipt.build_commit -or
+              (git -C product rev-parse 'HEAD^{tree}') -ne $receipt.tree) { throw 'Materialized tree mismatch' }
+          New-Item -Type Directory "$env:RUNNER_TEMP/installed-evidence", "$env:RUNNER_TEMP/khor-test-home" | Out-Null
+          Copy-Item "$package/source.json" "$env:RUNNER_TEMP/installed-evidence/source.json"
+          "KHOR_HOME=$env:RUNNER_TEMP/khor-test-home/store" >> $env:GITHUB_ENV
+          "KHOR_RUNTIME_DIR=$env:RUNNER_TEMP/khor-test-home/runtime" >> $env:GITHUB_ENV
+          "KHOR_AGENT_BUNDLE=$env:GITHUB_WORKSPACE/product/apps/agent/dist/khor-agent" >> $env:GITHUB_ENV
+          Set-Location product
+          python scripts/release_manifest.py build-env
+      - name: Build the Windows Agent and frontend from the same tree
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h .
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/frontend-target"
+          npm ci --prefix apps/agent
+          node apps/agent/build.mjs "$TARGET" "$KHOR_AGENT_BUNDLE"
+          npm ci --prefix apps/gui
+          npm run build --prefix apps/gui
+          python scripts/khor_lab/fixture_data.py .
+          mkdir frontend
+          cp -R apps/gui/dist frontend/dist
+          cp -R apps/gui/src/gen frontend/gen
+          cp apps/gui/dev/lab/data/world.generated.json frontend/lab-world.generated.json
+          python scripts/release_manifest.py create --root frontend --kind frontend
+          python scripts/release_manifest.py verify --root frontend
+          cargo clean --target-dir "$CARGO_TARGET_DIR"
+          df -h .
+      - name: Build the MSI, check its host, and build the scripted ACP fixture
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/desktop_installer.py --target "$TARGET" --output desktop-product --frontend frontend
+          python scripts/release_manifest.py verify --root desktop-product
+          cp desktop-product/receipt.json "$RUNNER_TEMP/installed-evidence/package.json"
+          python scripts/check-session-host.py "target/$TARGET/release/khor.exe" --sidecar "target/$TARGET/release/khor-session-host.exe"
+          cargo build --locked --release --target "$TARGET" -p khor-acp --bin acp-stub
+      - name: Exercise and uninstall the MSI on the disposable runner
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/check-desktop-installer.py --package desktop-product/khor-windows-x86_64.msi --acp-fixture "target/$TARGET/release/acp-stub.exe" --native-drag --desktop-parity --output "$RUNNER_TEMP/installed-evidence/installation.json"
+          python scripts/release_manifest.py verify --root desktop-product
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-installed-receipts
+          path: ${{ runner.temp }}/installed-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
   retire-snapshot:
-    needs: [prepare, development]
+    needs: [prepare, development, windows-installed]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
