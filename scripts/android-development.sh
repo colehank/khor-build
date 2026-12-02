@@ -57,6 +57,8 @@ PYTHON
     [[ -x $linker ]]
     export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$linker"
     export CC_x86_64_linux_android="$linker"
+    export AR_x86_64_linux_android="$(dirname "$linker")/llvm-ar"
+    [[ -x $AR_x86_64_linux_android ]]
     export CARGO_BUILD_JOBS=1
     timeout 15m cargo test --locked -p khor-runtime --lib file_lock::tests \
         --target x86_64-linux-android --no-run --message-format=json \
