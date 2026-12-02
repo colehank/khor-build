@@ -13,6 +13,12 @@ on:
         type: choice
         options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard]
         default: fast
+      native_scope:
+        description: Full native suite or an independent SSH continuation
+        required: false
+        type: choice
+        options: [full, ssh]
+        default: full
       request_id:
         description: Client receipt ID
         required: true
@@ -111,7 +117,7 @@ jobs:
       cancel-in-progress: false
     permissions: {}
     runs-on: macos-26
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       CARGO_BUILD_JOBS: '1'
       CARGO_INCREMENTAL: '0'
@@ -150,7 +156,7 @@ jobs:
       - name: Run the development task under the shared build guard
         env:
           SOURCE_SHA: ${{ inputs.snapshot_sha }}
-          CHECK: full
+          CHECK: ${{ inputs.native_scope }}
           DEV_TASK: ${{ inputs.task }}
           SOURCE_PACKAGE: ${{ runner.temp }}/source-package
           REPORT_DIR: ${{ runner.temp }}/dev-evidence
@@ -159,6 +165,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$REPORT_DIR"
           cp "$SOURCE_PACKAGE/source.json" "$REPORT_DIR/source.json"
+          printf '%s\n' "$CHECK" > "$REPORT_DIR/native-scope.txt"
           builder_root="$RUNNER_TEMP/khor-builder"
           mkdir -p "$builder_root/work" "$builder_root/cache/agent" "$builder_root/target"
           printf 'export CARGO_TARGET_DIR=%q\n' "$builder_root/target" > "$builder_root/env.sh"

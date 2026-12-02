@@ -175,6 +175,8 @@ PYSSH
     exit 0
     ;;
   ssh)
+    npm ci --prefix apps/agent
+    (cd apps/agent && node build.mjs aarch64-apple-darwin "$KHOR_AGENT_BUNDLE")
     test -x "$KHOR_AGENT_BUNDLE"
     npm ci --prefix apps/gui
     python3 scripts/check-ssh-install.py --output "$REPORT_DIR/ssh-native"
