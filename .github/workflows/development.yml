@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, ios-runtime]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, ios-runtime, android-runtime]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -111,7 +111,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'ios-runtime'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'ios-runtime' && inputs.task != 'android-runtime'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -306,7 +306,7 @@ jobs:
           retention-days: 7
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed, ios-runtime]
+    needs: [prepare, development, windows-installed, macos-installed, ios-runtime, android-runtime]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -479,5 +479,51 @@ jobs:
             ${{ runner.temp }}/ios-evidence/*.json
             ${{ runner.temp }}/ios-evidence/runtime-events.jsonl
             ${{ runner.temp }}/ios-evidence/xcode.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  android-runtime:
+    if: inputs.task == 'android-runtime'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 300
+    concurrency:
+      group: runtime-architecture-hosted-android
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: x86_64-linux-android
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.14
+      - name: Verify source and build a debug APK for one Android ABI
+        env:
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: bash control/scripts/android-development.sh build
+      - name: Install on an isolated Android emulator and verify resident lifecycle
+        run: bash control/scripts/android-development.sh emulator
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: android-runtime-receipts
+          path: ${{ runner.temp }}/android-evidence/
           if-no-files-found: error
           retention-days: 7
