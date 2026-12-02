@@ -215,6 +215,33 @@ def run_installed(apk, report, serial):
         raise
     finally:
         emu.run("shell", "rm", "-rf", remote)
+    # These execute the Android no-replace publication implementation, including
+    # the original 16-process race and concurrent readers in four rounds. The
+    # worker is excluded from the parent inventory and invoked by that test.
+    contract = json.loads((report / "identity-binary.json").read_text())
+    binary = Path(contract["path"])
+    assert digest(binary) == contract["sha256"]
+    remote = emu.run("shell", "mktemp", "-d", "/data/local/tmp/khor-identity.XXXXXXXX")
+    assert re.fullmatch(r"/data/local/tmp/khor-identity\.[A-Za-z0-9]+", remote)
+    try:
+        emu.run("push", str(binary), remote + "/tests", timeout=120)
+        emu.run("shell", "chmod", "700", remote, remote + "/tests")
+        emu.run("shell", "mkdir", remote + "/home", remote + "/runtime")
+        assert emu.run("shell", "sha256sum", remote + "/tests").split()[0] == contract["sha256"]
+        output = emu.run("shell", "env", "TMPDIR=" + remote, "HOME=" + remote + "/home",
+                         "KHOR_RUNTIME_DIR=" + remote + "/runtime", remote + "/tests",
+                         "identity::tests", "--skip", "identity::tests::creation_child",
+                         "--test-threads=1", "--nocapture", timeout=180)
+        (report / "identity-tests.log").write_text(output + "\n")
+        assert "test result: ok. 9 passed; 0 failed; 0 ignored;" in output, output
+        emu.event("identity_contract", sha256=contract["sha256"], passed=9,
+                  subprocessCreators=16, rounds=4, concurrentReaders=True,
+                  privateCompletePublication=True, winnerNeverReplaced=True)
+    except subprocess.CalledProcessError as error:
+        (report / "identity-tests.log").write_text(error.output + "\n")
+        raise
+    finally:
+        emu.run("shell", "rm", "-rf", remote)
     emu.run("shell", "input", "keyevent", "82")
     assert "Success" in emu.run("install", apk, timeout=120)
     assert emu.run("shell", "pm", "path", PACKAGE).startswith("package:")
