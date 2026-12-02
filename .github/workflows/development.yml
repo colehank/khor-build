@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -111,7 +111,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -326,3 +326,71 @@ jobs:
           actual=$(gh api "repos/$REPOSITORY/git/ref/$ref" --jq .object.sha) || exit 0
           test "$actual" = "$SNAPSHOT_SHA"
           gh api --method DELETE "repos/$REPOSITORY/git/refs/$ref"
+
+  macos-installed:
+    if: inputs.task == 'macos-installed'
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 330
+    permissions: {}
+    concurrency:
+      group: runtime-architecture-hosted-macos-package
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      TARGET: aarch64-apple-darwin
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-apple-darwin
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.14
+      - name: Materialize the verified Mac source
+        env:
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          package="$RUNNER_TEMP/source-package"
+          evidence="$RUNNER_TEMP/mac-install-evidence"
+          mkdir -p "$evidence"
+          cp "$package/source.json" "$evidence/"
+          git clone --quiet --no-hardlinks "$package/source.git" product
+          cd product
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          source = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'source-package/source.json').read_text())
+          assert source['snapshot_commit'] == os.environ['EXPECTED_SNAPSHOT']
+          for revision, field in [('HEAD', 'build_commit'), ('HEAD^{tree}', 'tree')]:
+              assert subprocess.check_output(['git','rev-parse',revision], text=True).strip() == source[field]
+          PY
+          python3 scripts/release_manifest.py build-env
+          sudo xcode-select -s /Applications/Xcode_26.5.app
+          xcodebuild -version
+      - name: Build the same-source macOS frontend and Agent
+        working-directory: product
+        run: bash "$RUNNER_TEMP/source-package/mac-installed.sh" frontend
+      - name: Build the Mac app and installer package
+        working-directory: product
+        run: bash "$RUNNER_TEMP/source-package/mac-installed.sh" package
+      - name: Install and exercise the packaged macOS app and CLI
+        working-directory: product
+        run: bash "$RUNNER_TEMP/source-package/mac-installed.sh" installed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: macos-installed-receipts
+          path: ${{ runner.temp }}/mac-install-evidence
+          if-no-files-found: error
+          retention-days: 7
