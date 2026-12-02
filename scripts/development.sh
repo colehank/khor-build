@@ -95,10 +95,8 @@ case "$DEV_TASK" in
     sudo xcode-select -s /Applications/Xcode_26.5.app
     xcodebuild -version
     export CARGO_BUILD_JOBS=1
-    npm ci --prefix apps/agent
     export KHOR_AGENT_BUNDLE="$RUNNER_TEMP/khor-mac-development-agent"
     node apps/agent/build.mjs aarch64-apple-darwin "$KHOR_AGENT_BUNDLE"
-    npm ci --prefix apps/gui
     npm run build --prefix apps/gui
     cargo test --locked -j1 -p khor-node --test desktop_development_start -- --test-threads=1
     cargo build --locked -j1 -p khor-gui --bin khor-gui -p khor-cli --bin khor --bin khor-server -p khor-node --bin khor-session-host
