@@ -38,13 +38,18 @@ def package_check(apk, report):
     tools = sorted(Path(os.environ["ANDROID_HOME"], "build-tools").glob("35*/aapt"))
     assert tools and tools[-1].is_file()
     manifest = subprocess.check_output([tools[-1], "dump", "badging", apk], text=True, timeout=30)
+    xml = subprocess.check_output([tools[-1], "dump", "xmltree", apk, "AndroidManifest.xml"],
+                                  text=True, timeout=30)
+    (report / "merged-manifest.txt").write_text(xml)
+    assert re.search(r'android:name[^\n]*"cloud\.khor\.files\.KhorFileProvider"', xml)
+    assert re.search(r'android:authorities[^\n]*"' + re.escape(PACKAGE + ".khor.files") + '"', xml)
     activity = re.search("^launchable-activity: name='([^']+)'", manifest, re.MULTILINE)
     assert f"package: name='{PACKAGE}'" in manifest and activity
     assert re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.]+", activity[1])
     write(report / "apk.json", {"sha256": digest(apk), "bytes": apk.stat().st_size,
                                 "nativeLibraries": sorted(name for name in entries if name.endswith(".so")),
                                 "package": PACKAGE, "activity": activity[1], "abi": sorted(lib_dirs),
-                                "desktopExecutables": []})
+                                "desktopExecutables": [], "fileProviderClass": "cloud.khor.files.KhorFileProvider"})
 
 
 def wait(description, check, seconds):
