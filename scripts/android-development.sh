@@ -45,8 +45,8 @@ PYTHON
     df -h "$root" >"$evidence/build-disk-before.txt"
     cd "$product/apps/gui"
     timeout 20m npm ci 2>&1 | tee "$evidence/npm.log"
-    timeout 4m ./node_modules/.bin/tauri android init --ci --skip-targets-install 2>&1 | tee "$evidence/android-init.log"
-    timeout 210m ./node_modules/.bin/tauri android build --debug --target x86_64 --apk --ci 2>&1 | tee "$evidence/android-build.log"
+    timeout 4m npm run tauri -- android init --ci --skip-targets-install 2>&1 | tee "$evidence/android-init.log"
+    timeout 210m npm run tauri -- android build --debug --target x86_64 --apk --ci 2>&1 | tee "$evidence/android-build.log"
     git -C "$product" diff --exit-code -- Cargo.lock apps/gui/package-lock.json
     mapfile -t apks < <(find "$product/apps/gui/src-tauri/gen/android/app/build/outputs/apk" -type f -name '*debug.apk')
     [[ ${#apks[@]} == 1 ]]
