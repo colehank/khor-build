@@ -73,10 +73,11 @@ class Emulator:
         self.report = report
         self.started = time.monotonic()
         self.logs = set()
+        self.query_root = None
 
-    def run(self, *args, timeout=30):
+    def run(self, *args, timeout=30, input=None):
         return subprocess.check_output([*self.adb, *args], text=True, timeout=timeout,
-                                       stderr=subprocess.PIPE).strip()
+                                       stderr=subprocess.PIPE, input=input).strip()
 
     def event(self, name, **fields):
         with (self.report / "events.jsonl").open("a") as log:
@@ -115,6 +116,66 @@ class Emulator:
     def running_activity(self):
         records = self.run("shell", "dumpsys", "activity", "activities").splitlines()
         return next((line.strip()[:240] for line in records if "topResumedActivity=" in line), "")
+
+    def prepare_query(self):
+        contract = json.loads((self.report / "node-client-binary.json").read_text())
+        binary = Path(contract["path"])
+        assert digest(binary) == contract["sha256"]
+        remote = self.run("shell", "mktemp", "-d", "/data/local/tmp/khor-node-client.XXXXXXXX")
+        assert re.fullmatch(r"/data/local/tmp/khor-node-client\.[A-Za-z0-9]+", remote)
+        self.query_root = remote
+        self.run("push", str(binary), remote + "/query", timeout=120)
+        self.run("shell", "chmod", "700", remote, remote + "/query")
+        assert self.run("shell", "sha256sum", remote + "/query").split()[0] == contract["sha256"]
+        self.run("shell", "mkdir", "-p", remote + "/root/.khor", remote + "/home", remote + "/runtime")
+        self.event("node_client_ready", sha256=contract["sha256"])
+
+    def query(self, expected):
+        assert self.query_root
+        if self.endpoint() != expected:
+            return None
+        # A cookie copy stays only in this disposable shell-owned directory.
+        # The unmodified client reads it and calls the actual Android app's IPC.
+        owner = self.run("shell", "run-as", PACKAGE, "cat", expected["sandboxEndpoint"])
+        record = json.loads(owner)
+        assert record["pid"] == expected["pid"] and record["id"] == expected["identity"]
+        self.run("shell", "cat > " + self.query_root + "/root/.khor/endpoint.json", input=owner)
+        self.run("shell", "chmod", "600", self.query_root + "/root/.khor/endpoint.json")
+        output = self.run("shell", "env", "HOME=" + self.query_root + "/home",
+                          "KHOR_RUNTIME_DIR=" + self.query_root + "/runtime",
+                          self.query_root + "/query", self.query_root + "/root", timeout=12)
+        view = json.loads(output)
+        assert isinstance(view["home_connected"], bool) and isinstance(view["peers"], list)
+        assert self.endpoint() == expected
+        files = self.run("shell", "find", self.query_root + "/root", "-type", "f").splitlines()
+        assert files == [self.query_root + "/root/.khor/endpoint.json"], files
+        return {"homeConnected": view["home_connected"], "peers": len(view["peers"]),
+                "sameAppPidAndBirth": True, "standaloneFallback": False}
+
+    def journal(self):
+        return self.run("shell", "run-as", PACKAGE, "cat", "files/.khor/journal/here.jsonl")
+
+    def journal_mark(self):
+        return self.journal()
+
+    def node_event(self, mark, event):
+        def read():
+            current = self.journal()
+            assert current.startswith(mark), "the measured app journal was replaced"
+            for line in current[len(mark):].splitlines():
+                try:
+                    value = json.loads(line)
+                except ValueError:
+                    continue
+                if value.get("e") == event:
+                    return value
+            return None
+        value = wait("the native node's " + event + " journal entry", read, 90)
+        self.event("node_" + event, journal=value)
+
+    def close_query(self):
+        if self.query_root:
+            self.run("shell", "rm", "-rf", self.query_root)
 
     def launch(self, activity):
         return self.run("shell", "am", "start", "-W", "-n", f"{PACKAGE}/{activity}")
@@ -161,31 +222,42 @@ def run_installed(apk, report, serial):
     launch = emu.launch(package["activity"])
     (report / "launch.txt").write_text(launch + "\n")
     try:
+        emu.prepare_query()
         before = wait("the app's native resident endpoint", emu.endpoint, 120)
-        emu.event("first_launch", resident=before)
+        first_query = wait("the initial native IPC connections reply", lambda: emu.query(before), 45)
+        emu.event("first_launch", resident=before, nativeConnections=first_query)
         wait("Khor activity in front", lambda: PACKAGE + "/" in emu.running_activity(), 35)
+        mark = emu.journal_mark()
         emu.run("shell", "input", "keyevent", "KEYCODE_HOME")
         away = wait("another foreground activity",
                     lambda: (top if (top := emu.running_activity()) and PACKAGE + "/" not in top else None), 35)
         assert emu.endpoint() == before
+        emu.node_event(mark, "rest")
         emu.event("background", topActivity=away, resident=before)
         emu.filtered_logs(before["pid"])
+        mark = emu.journal_mark()
         assert "Status: ok" in emu.launch(package["activity"])
         wait("the app foregrounding again",
              lambda: PACKAGE + "/" in emu.running_activity(), 35)
         assert emu.endpoint() == before
+        emu.node_event(mark, "front")
+        resumed_query = wait("the resumed native IPC connections reply", lambda: emu.query(before), 45)
         emu.filtered_logs(before["pid"])
-        emu.event("foreground", resident=before)
+        emu.event("foreground", resident=before, nativeConnections=resumed_query)
         emu.run("shell", "am", "force-stop", PACKAGE)
         assert "Status: ok" in emu.launch(package["activity"])
         after = wait("the replacement app process and the same identity",
                      lambda: (r if (r := emu.endpoint()) and r["startTicks"] != before["startTicks"] else None), 120)
         assert after["identity"] == before["identity"]
+        relaunched_query = wait("the relaunched native IPC connections reply", lambda: emu.query(after), 45)
+        emu.event("relaunched", resident=after, nativeConnections=relaunched_query)
         emu.filtered_logs(after["pid"])
         front = sorted(row for row in emu.logs if "khor front:" in row)
         write(report / "installed.json", {"emulator": serial, "apk": package["sha256"],
                                           "initial": before, "relaunched": after,
                                           "foregroundBackgroundVerified": True,
+                                          "nativeNodeRestFrontVerified": True,
+                                          "nativeIpcQueries": [first_query, resumed_query, relaunched_query],
                                           "nodeLifecycleMessages": front})
     except Exception:
         try:
@@ -193,6 +265,8 @@ def run_installed(apk, report, serial):
         except (subprocess.SubprocessError, AssertionError):
             pass
         raise
+    finally:
+        emu.close_query()
 
 
 if __name__ == "__main__":

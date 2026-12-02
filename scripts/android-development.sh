@@ -57,29 +57,36 @@ PYTHON
     [[ -x $linker ]]
     export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$linker"
     export CC_x86_64_linux_android="$linker"
+    export CXX_x86_64_linux_android="${linker%clang}clang++"
     export AR_x86_64_linux_android="$(dirname "$linker")/llvm-ar"
     [[ -x $AR_x86_64_linux_android ]]
     export CARGO_BUILD_JOBS=1
     timeout 15m cargo test --locked -p khor-runtime --lib file_lock::tests \
         --target x86_64-linux-android --no-run --message-format=json \
         >"$evidence/file-lock-build.jsonl" 2>"$evidence/file-lock-build.log"
+    timeout 45m cargo build --locked -p khor-node --example simulator_resident \
+        --target x86_64-linux-android --message-format=json \
+        >"$evidence/node-client-build.jsonl" 2>"$evidence/node-client-build.log"
     python3 - "$evidence" <<'PYTHON'
 import hashlib
 import json
 from pathlib import Path
 import sys
 report = Path(sys.argv[1])
-artifacts = [json.loads(line) for line in (report / "file-lock-build.jsonl").read_text().splitlines()]
-tests = [a for a in artifacts if a.get("reason") == "compiler-artifact"
-         and a.get("target", {}).get("name") == "khor_runtime"
-         and a.get("profile", {}).get("test") and a.get("executable")]
-assert len(tests) == 1, tests
-binary = Path(tests[0]["executable"])
-assert binary.is_file()
-with binary.open("rb") as f:
-    digest = hashlib.file_digest(f, "sha256").hexdigest()
-(report / "file-lock-binary.json").write_text(json.dumps({"path": str(binary),
-    "sha256": digest, "bytes": binary.stat().st_size}, indent=2) + "\n")
+for label, target, kind in [("file-lock", "khor_runtime", "lib"),
+                            ("node-client", "simulator_resident", "example")]:
+    artifacts = [json.loads(line) for line in (report / (label + "-build.jsonl")).read_text().splitlines()]
+    tests = [a for a in artifacts if a.get("reason") == "compiler-artifact"
+             and a.get("target", {}).get("name") == target
+             and a["target"]["kind"] == [kind] and a.get("executable")
+             and (label != "file-lock" or a.get("profile", {}).get("test"))]
+    assert len(tests) == 1, tests
+    binary = Path(tests[0]["executable"])
+    assert binary.is_file()
+    with binary.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    (report / (label + "-binary.json")).write_text(json.dumps({"path": str(binary),
+        "sha256": digest, "bytes": binary.stat().st_size}, indent=2) + "\n")
 PYTHON
     git diff --exit-code -- Cargo.lock
     df -h "$root" >"$evidence/build-disk-after.txt"
