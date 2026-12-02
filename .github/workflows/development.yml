@@ -305,6 +305,17 @@ jobs:
           path: ${{ runner.temp }}/installed-evidence/*.json
           if-no-files-found: warn
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-installed-test-package
+          path: |
+            product/desktop-product/*.msi
+            product/desktop-product/receipt.json
+            product/target/x86_64-pc-windows-msvc/release/acp-stub.exe
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
 
   retire-snapshot:
     needs: [prepare, development, windows-installed]
