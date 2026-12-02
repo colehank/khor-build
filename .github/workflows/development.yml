@@ -306,7 +306,7 @@ jobs:
           retention-days: 7
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed]
+    needs: [prepare, development, windows-installed, macos-installed]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
