@@ -96,6 +96,7 @@ class Emulator:
             return None
         if len(paths) != 1 or not re.fullmatch(r"\./(?:[a-zA-Z0-9_.-]+/)*\.khor/endpoint\.json", paths[0]):
             raise RuntimeError("unexpected mobile endpoint paths in the debug sandbox")
+        assert paths[0] == "./files/.khor/endpoint.json", paths[0]
         endpoint = json.loads(self.run("shell", "run-as", PACKAGE, "cat", paths[0]))
         pid = self.pid()
         if endpoint["pid"] != pid:
