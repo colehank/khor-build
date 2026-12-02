@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, ios-runtime]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -111,7 +111,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'ios-runtime'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -306,7 +306,7 @@ jobs:
           retention-days: 7
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed]
+    needs: [prepare, development, windows-installed, macos-installed, ios-runtime]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -392,5 +392,92 @@ jobs:
         with:
           name: macos-installed-receipts
           path: ${{ runner.temp }}/mac-install-evidence
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-runtime:
+    if: inputs.task == 'ios-runtime'
+    needs: prepare
+    runs-on: macos-26
+    permissions: {}
+    timeout-minutes: 360
+    concurrency:
+      group: runtime-architecture-hosted-ios-lifecycle
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.14
+      - name: Verify the clean product checkout and prepare the dedicated simulator
+        env:
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/source-package"
+          evidence="$RUNNER_TEMP/ios-evidence"
+          mkdir -m 700 "$evidence"
+          cp "$package/source.json" "$evidence/source.json"
+          git clone --quiet --no-hardlinks "$package/source.git" product
+          cd product
+          python3 - <<'PYTHON'
+          import json, os, pathlib, subprocess
+          source = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'ios-evidence/source.json').read_text())
+          assert source['dirty'] is False and source['snapshot_commit'] == os.environ['EXPECTED_SNAPSHOT']
+          for revision, field in [('HEAD', 'build_commit'), ('HEAD^{tree}', 'tree')]:
+              assert subprocess.check_output(['git', 'rev-parse', revision], text=True).strip() == source[field]
+          PYTHON
+          sudo xcode-select -s /Applications/Xcode_26.5.app
+          xcodebuild -version | tee "$evidence/xcode.txt"
+          command -v xcodegen || brew install xcodegen
+          command -v pod || brew install cocoapods
+          if ! xcrun simctl list runtimes -j | python3 -c 'import json,sys; sys.exit(not any(r.get("isAvailable") and ".iOS-" in r["identifier"] for r in json.load(sys.stdin)["runtimes"]))'; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          xcrun simctl list runtimes -j > "$evidence/simulator-runtimes.json"
+          xcrun simctl list devices available -j > "$evidence/devices-before.json"
+          python3 - <<'PYTHON'
+          import json, os, pathlib, subprocess
+          report = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ios-evidence'
+          devices = json.loads((report / 'devices-before.json').read_text())['devices']
+          if not any('iPhone' in d['name'] for key, rows in devices.items() if '.iOS-' in key for d in rows):
+              runtimes = json.loads((report / 'simulator-runtimes.json').read_text())['runtimes']
+              runtime = next(r for r in reversed(runtimes) if r.get('isAvailable') and '.iOS-' in r['identifier'])
+              model = next(d['identifier'] for d in runtime['supportedDeviceTypes'] if 'iPhone' in d['name'])
+              subprocess.run(['xcrun','simctl','create','Khor Developer Lab',model,runtime['identifier']],check=True)
+          PYTHON
+          df -h "$RUNNER_TEMP"
+      - name: Exercise the installed iPhone simulator app through suspend, resume and relaunch
+        working-directory: product
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/ios-target"
+          export KHOR_LAB_CACHE_ROOT="$RUNNER_TEMP/ios-lab"
+          python3 -B scripts/khor_lab/ios_probe.py runtime --report "$RUNNER_TEMP/ios-evidence"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ios-runtime-receipts
+          path: |
+            ${{ runner.temp }}/ios-evidence/*.json
+            ${{ runner.temp }}/ios-evidence/runtime-events.jsonl
+            ${{ runner.temp }}/ios-evidence/xcode.txt
           if-no-files-found: error
           retention-days: 7
