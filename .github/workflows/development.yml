@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, development-window]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -114,7 +114,7 @@ jobs:
     if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed'
     needs: prepare
     concurrency:
-      group: runtime-architecture-hosted-native
+      group: ${{ inputs.task == 'development-window' && 'runtime-architecture-hosted-development-window' || 'runtime-architecture-hosted-native' }}
       cancel-in-progress: false
     permissions: {}
     runs-on: macos-26
@@ -306,7 +306,7 @@ jobs:
           retention-days: 7
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed]
+    needs: [prepare, development, windows-installed, macos-installed, development-window]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

@@ -91,6 +91,19 @@ case "$DEV_TASK" in
     if [[ "$DEV_TASK" = ios-keyboard ]]; then phase=keyboard; fi
     python3 scripts/khor_lab/ios_probe.py "$phase" --report "$REPORT_DIR/ios"
     ;;
+  development-window)
+    sudo xcode-select -s /Applications/Xcode_26.5.app
+    xcodebuild -version
+    export CARGO_BUILD_JOBS=1
+    npm ci --prefix apps/agent
+    export KHOR_AGENT_BUNDLE="$RUNNER_TEMP/khor-mac-development-agent"
+    node apps/agent/build.mjs aarch64-apple-darwin "$KHOR_AGENT_BUNDLE"
+    npm ci --prefix apps/gui
+    npm run build --prefix apps/gui
+    cargo test --locked -j1 -p khor-node --test desktop_development_start -- --test-threads=1
+    cargo build --locked -j1 -p khor-gui --bin khor-gui -p khor-cli --bin khor --bin khor-server -p khor-node --bin khor-session-host
+    python3 -B scripts/check-development-resident.py "$CARGO_TARGET_DIR/debug/khor-gui" "$CARGO_TARGET_DIR/debug/khor" --report "$REPORT_DIR/window"
+    ;;
   fast)
     printf 'Runner ProcessType: '
     /usr/libexec/PlistBuddy -c 'Print :ProcessType' /Library/LaunchDaemons/com.khor.github-runner.macmini.plist
