@@ -74,6 +74,8 @@ class Emulator:
         self.started = time.monotonic()
         self.logs = set()
         self.query_root = None
+        self.query_cookie = None
+        self.query_stage = "not_started"
 
     def run(self, *args, timeout=30, input=None):
         return subprocess.check_output([*self.adb, *args], text=True, timeout=timeout,
@@ -131,19 +133,46 @@ class Emulator:
         self.event("node_client_ready", sha256=contract["sha256"])
 
     def query(self, expected):
+        def safe(value):
+            if isinstance(value, bytes):
+                value = value.decode("utf-8", "replace")
+            text = str(value or "")
+            if self.query_cookie:
+                text = text.replace(self.query_cookie, "<redacted>")
+            return re.sub(r'("ipc_cookie"\s*:\s*")[^"]*(")', r'\1<redacted>\2', text)[:12000]
+        row = {"elapsed": round(time.monotonic() - self.started, 3), "expectedPid": expected["pid"]}
+        try:
+            value = self.query_once(expected)
+            row.update(stage=self.query_stage, result="answered" if value else "endpoint_changed")
+            return value
+        except Exception as error:
+            row.update(stage=self.query_stage, errorType=type(error).__name__,
+                       error=safe(error), stdout=safe(getattr(error, "output", None)),
+                       stderr=safe(getattr(error, "stderr", None)))
+            raise
+        finally:
+            with (self.report / "native-query-attempts.jsonl").open("a") as output:
+                output.write(json.dumps(row) + "\n")
+
+    def query_once(self, expected):
         assert self.query_root
+        self.query_stage = "verify_published_app_endpoint"
         if self.endpoint() != expected:
             return None
         # A cookie copy stays only in this disposable shell-owned directory.
         # The unmodified client reads it and calls the actual Android app's IPC.
+        self.query_stage = "copy_private_endpoint_into_disposable_shell_root"
         owner = self.run("shell", "run-as", PACKAGE, "cat", expected["sandboxEndpoint"])
         record = json.loads(owner)
+        self.query_cookie = record.get("ipc_cookie")
         assert record["pid"] == expected["pid"] and record["id"] == expected["identity"]
         self.run("shell", "cat > " + self.query_root + "/root/.khor/endpoint.json", input=owner)
         self.run("shell", "chmod", "600", self.query_root + "/root/.khor/endpoint.json")
+        self.query_stage = "run_actual_native_node_client"
         output = self.run("shell", "env", "HOME=" + self.query_root + "/home",
                           "KHOR_RUNTIME_DIR=" + self.query_root + "/runtime",
                           self.query_root + "/query", self.query_root + "/root", timeout=12)
+        self.query_stage = "decode_native_reply"
         view = json.loads(output)
         assert isinstance(view["home_connected"], bool) and isinstance(view["peers"], list)
         assert self.endpoint() == expected
@@ -251,6 +280,7 @@ def run_installed(apk, report, serial):
     try:
         emu.prepare_query()
         before = wait("the app's native resident endpoint", emu.endpoint, 120)
+        emu.event("app_endpoint_published", resident=before)
         first_query = wait("the initial native IPC connections reply", lambda: emu.query(before), 45)
         emu.event("first_launch", resident=before, nativeConnections=first_query)
         wait("Khor activity in front", lambda: PACKAGE + "/" in emu.running_activity(), 35)

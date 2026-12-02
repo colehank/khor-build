@@ -527,3 +527,10 @@ jobs:
           path: ${{ runner.temp }}/android-evidence/
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: android-runtime-test-package
+          path: ${{ runner.temp }}/android-test-package/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -93,6 +93,31 @@ for label, target, kind in [("file-lock", "khor_runtime", "lib"),
         "sha256": digest, "bytes": binary.stat().st_size}, indent=2) + "\n")
 PYTHON
     git diff --exit-code -- Cargo.lock
+    python3 - "$root/android-test-package" "$evidence" "${apks[0]}" <<'PYTHON'
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+
+package, report, apk = map(Path, sys.argv[1:])
+package.mkdir(mode=0o700)
+files = {"khor-debug.apk": apk}
+for label in ("file-lock", "identity", "node-client"):
+    contract = json.loads((report / (label + "-binary.json")).read_text())
+    files[label] = Path(contract["path"])
+manifest = {"source": json.loads((report / "source.json").read_text()), "files": {}}
+for name, original in files.items():
+    frozen = package / name
+    shutil.copy2(original, frozen)
+    with original.open("rb") as stream:
+        before = hashlib.file_digest(stream, "sha256").hexdigest()
+    with frozen.open("rb") as stream:
+        after = hashlib.file_digest(stream, "sha256").hexdigest()
+    assert before == after
+    manifest["files"][name] = {"sha256": after, "bytes": frozen.stat().st_size}
+(package / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+PYTHON
     df -h "$root" >"$evidence/build-disk-after.txt"
     exit
 fi
