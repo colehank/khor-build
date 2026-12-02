@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run the product's package and installed-client checks on a disposable Mac.
 set -euo pipefail
+umask 077
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
 export HOME="$RUNNER_TEMP/mac-fixture-home"
@@ -8,8 +9,13 @@ export KHOR_HOME="$HOME/store"
 export KHOR_RUNTIME_DIR="$HOME/runtime"
 export KHOR_AGENT_BUNDLE="$PWD/apps/agent/dist/khor-agent"
 export KHOR_STARTUP_TRACE="$RUNNER_TEMP/mac-install-evidence/startup.tsv"
+[[ ! -L "$HOME" && ! -L "$KHOR_RUNTIME_DIR" ]]
 mkdir -p "$HOME" "$KHOR_RUNTIME_DIR"
 evidence="$RUNNER_TEMP/mac-install-evidence"
+ownership="$(id -u):700"
+[[ "$(stat -f '%u:%Lp' "$HOME")" == "$ownership" ]]
+[[ "$(stat -f '%u:%Lp' "$KHOR_RUNTIME_DIR")" == "$ownership" ]]
+printf '%s\t%s\n' "$1" "$ownership" >>"$evidence/runtime-permissions.tsv"
 case "$1" in
   frontend)
     export CARGO_TARGET_DIR="$RUNNER_TEMP/frontend-target"
