@@ -215,6 +215,24 @@ class Emulator:
         self.logs.update(row for row in rows if keep.search(row))
         (self.report / "khor-logcat.txt").write_text("\n".join(sorted(self.logs)) + "\n")
 
+    def failure_diagnostics(self, pid):
+        def redact(text):
+            if self.query_cookie:
+                text = text.replace(self.query_cookie, "<redacted>")
+            return re.sub(r'("ipc_cookie"\s*:\s*")[^"]*(")', r'\1<redacted>\2', text)
+        # This is a newly installed synthetic fixture. Preserve the actual
+        # server's panic/protocol errors, which the UI-only filter omits.
+        for name, operation in [
+            ("app-pid-logcat.txt", lambda: self.run("logcat", "-b", "all", "-d", "--pid", str(pid), "-v", "threadtime")),
+            ("app-journal.jsonl", self.journal),
+            ("app-activity.txt", self.running_activity),
+        ]:
+            try:
+                content = operation()
+            except (subprocess.SubprocessError, AssertionError) as error:
+                content = f"diagnostic failed: {type(error).__name__}: {error}"
+            (self.report / name).write_text(redact(content) + "\n")
+
 
 def run_installed(apk, report, serial):
     package = json.loads((report / "apk.json").read_text())
@@ -318,7 +336,9 @@ def run_installed(apk, report, serial):
                                           "nodeLifecycleMessages": front})
     except Exception:
         try:
-            emu.filtered_logs(emu.pid())
+            pid = emu.pid()
+            emu.filtered_logs(pid)
+            emu.failure_diagnostics(pid)
         except (subprocess.SubprocessError, AssertionError):
             pass
         raise
