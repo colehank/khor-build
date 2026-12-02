@@ -133,6 +133,27 @@ def run_installed(apk, report, serial):
     wait("Android boot completion", lambda: emu.run("shell", "getprop", "sys.boot_completed") == "1", 600)
     emu.event("booted", sdk=emu.run("shell", "getprop", "ro.build.version.sdk"),
               abi=emu.run("shell", "getprop", "ro.product.cpu.abi"))
+    # Run the actual Android implementation, including subprocess contention.
+    contract = json.loads((report / "file-lock-binary.json").read_text())
+    binary = Path(contract["path"])
+    assert digest(binary) == contract["sha256"]
+    remote = emu.run("shell", "mktemp", "-d", "/data/local/tmp/khor-file-lock.XXXXXXXX")
+    assert re.fullmatch(r"/data/local/tmp/khor-file-lock\.[A-Za-z0-9]+", remote)
+    try:
+        emu.run("push", str(binary), remote + "/tests", timeout=120)
+        emu.run("shell", "chmod", "700", remote, remote + "/tests")
+        assert emu.run("shell", "sha256sum", remote + "/tests").split()[0] == contract["sha256"]
+        output = emu.run("shell", "env", "TMPDIR=" + remote,
+                         remote + "/tests", "file_lock::tests", "--test-threads=1", "--nocapture", timeout=120)
+        (report / "file-lock-tests.log").write_text(output + "\n")
+        assert "test result: ok. 4 passed; 0 failed; 0 ignored;" in output, output
+        emu.event("file_lock_contract", sha256=contract["sha256"], passed=4,
+                  subprocessContention=True, releaseAndSharedLocks=True)
+    except subprocess.CalledProcessError as error:
+        (report / "file-lock-tests.log").write_text(error.output + "\n")
+        raise
+    finally:
+        emu.run("shell", "rm", "-rf", remote)
     emu.run("shell", "input", "keyevent", "82")
     assert "Success" in emu.run("install", apk, timeout=120)
     assert emu.run("shell", "pm", "path", PACKAGE).startswith("package:")

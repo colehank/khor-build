@@ -52,6 +52,34 @@ PYTHON
     [[ ${#apks[@]} == 1 ]]
     printf '%s\n' "${apks[0]}" >"$root/khor-debug-apk.path"
     python3 "$control/check-android-runtime.py" package "${apks[0]}" "$evidence"
+    cd "$product"
+    linker="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android24-clang"
+    [[ -x $linker ]]
+    export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$linker"
+    export CC_x86_64_linux_android="$linker"
+    export CARGO_BUILD_JOBS=1
+    timeout 15m cargo test --locked -p khor-runtime --lib file_lock::tests \
+        --target x86_64-linux-android --no-run --message-format=json \
+        >"$evidence/file-lock-build.jsonl" 2>"$evidence/file-lock-build.log"
+    python3 - "$evidence" <<'PYTHON'
+import hashlib
+import json
+from pathlib import Path
+import sys
+report = Path(sys.argv[1])
+artifacts = [json.loads(line) for line in (report / "file-lock-build.jsonl").read_text().splitlines()]
+tests = [a for a in artifacts if a.get("reason") == "compiler-artifact"
+         and a.get("target", {}).get("name") == "khor_runtime"
+         and a.get("profile", {}).get("test") and a.get("executable")]
+assert len(tests) == 1, tests
+binary = Path(tests[0]["executable"])
+assert binary.is_file()
+with binary.open("rb") as f:
+    digest = hashlib.file_digest(f, "sha256").hexdigest()
+(report / "file-lock-binary.json").write_text(json.dumps({"path": str(binary),
+    "sha256": digest, "bytes": binary.stat().st_size}, indent=2) + "\n")
+PYTHON
+    git diff --exit-code -- Cargo.lock
     df -h "$root" >"$evidence/build-disk-after.txt"
     exit
 fi
