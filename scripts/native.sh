@@ -36,6 +36,7 @@ paths += ['crates/web/src/response_body.rs','crates/web/src/response_body_tests.
 paths += ['apps/gui/core/tests/quota_owner.rs', 'apps/gui/core/tests/subscription_owner.rs', 'apps/gui/core/tests/recognition_owner.rs', 'apps/gui/core/tests/command_tables.rs', 'apps/gui/core/tests/doctor_owner.rs', 'apps/gui/core/tests/doctor_frames.rs', 'apps/gui/core/tests/accounts_cli.rs', 'apps/gui/core/tests/accounts_cli_resident.rs', 'crates/node/src/face_accounts.rs', 'crates/node/src/face_accounts_cli_tests.rs', 'crates/node/src/face_doctor.rs', 'crates/node/src/doctor.rs', 'crates/node/src/doctor_execution.rs', 'crates/node/src/doctor_owner_tests.rs', 'crates/node/src/code.rs']
 paths += ['apps/gui/core/tests/machine_log_owner.rs', 'apps/gui/core/tests/machine_log_resident.rs', 'crates/node/src/face_machine_log.rs', 'crates/node/src/face_machine_log_tests.rs', 'crates/node/src/face_machine_log/wire.rs', 'crates/node/src/local_metadata.rs', 'crates/node/src/local_metadata_tests.rs', 'apps/gui/core/tests/resident_metadata.rs', 'crates/node/src/client.rs']
 paths += ['crates/node/src/lib.rs', 'crates/node/src/khor_agent_runtime.rs', 'crates/node/src/link/file_save.rs', 'crates/node/src/storage_io.rs', 'apps/gui/core/tests/resident_file_save.rs']
+paths += ['apps/gui/core/tests/basic_control_owner.rs', 'apps/gui/core/tests/open_term_owner.rs', 'crates/node/src/face_control.rs', 'crates/node/src/post.rs']
 missing=[p for p in paths if not Path(p).is_file()]
 Path(sys.argv[1]).write_text(json.dumps({'missing':missing,'sha256':{p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths if p not in missing}},indent=2)+'\n')
 assert not missing,('Required runtime test sources absent',missing)
@@ -492,6 +493,39 @@ cargo test --locked -p khor-gui --lib update -- --test-threads=1 2>&1 | tee "$RE
 if [[ -f apps/gui/src-tauri/src/app_companions.rs ]]; then
   cargo test --locked -p khor-gui --lib app_companions -- --test-threads=1 2>&1 | tee "$REPORT_DIR/desktop-component-contracts.log"
 fi
+# Build normal artifacts first, then isolate only the actual test processes.
+cargo test --locked -j 1 -p khor-gui-core --test basic_control_owner --test open_term_owner --no-run --message-format=json >"$REPORT_DIR/terminal-owner-artifacts.json"
+python3 -B - "$REPORT_DIR" <<'TERMINALOWNER'
+from pathlib import Path
+import hashlib,json,os,re,shutil,subprocess,sys,tempfile,time
+report=Path(sys.argv[1]);source=Path.cwd()
+messages=[json.loads(line)for line in(report/'terminal-owner-artifacts.json').read_text().splitlines()if line.startswith('{')]
+assert[x['success']for x in messages if x.get('reason')=='build-finished']==[True]
+private=Path(tempfile.mkdtemp(prefix='khor-terminal-owner-native-',dir=os.environ['RUNNER_TEMP']))
+for name in ['home','tmp','runtime']:(private/name).mkdir(mode=0o700)
+env={k:v for k,v in os.environ.items()if k not in ['GH_TOKEN','GITHUB_TOKEN','SSH_AUTH_SOCK','RUST_MIN_STACK','TOKIO_WORKER_THREADS','KHOR_BASIC_ARC_CHILD_ROOT','KHOR_FILE_SAVE_RESIDENT_CHILD','KHOR_FILE_SAVE_RESIDENT_PROBE']and not k.startswith(('TAURI_SIGNING_','APPLE_','IOS_CERTIFICATE','MAC_CERTIFICATE'))}
+env.update(HOME=str(private/'home'),KHOR_HOME=str(private/'home/.khor'),TMPDIR=str(private/'tmp'),KHOR_RUNTIME_DIR=str(private/'runtime'))
+def digest(p):
+ with p.open('rb')as f:return hashlib.file_digest(f,'sha256').hexdigest()
+results=[]
+for name,label,count in [('basic_control_owner','desktop-basic-control-owner',13),('open_term_owner','desktop-legacy-terminal-owner',5)]:
+ rows=[v for v in messages if v.get('reason')=='compiler-artifact'and v.get('executable')and v['target']['name']==name and v['target']['kind']==['test']and v['profile']['test']and v['profile']['opt_level']=='0'and Path(v['manifest_path']).resolve()==source/'apps/gui/core/Cargo.toml']
+ assert len(rows)==1
+ exe=Path(rows[0]['executable']);assert exe.is_file()and not exe.is_symlink();before=digest(exe)
+ command=[str(exe),'--show-output','--test-threads=1'];started=time.monotonic()
+ with(report/(label+'.log')).open('w')as log:p=subprocess.run(command,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600)
+ elapsed=time.monotonic()-started;body=(report/(label+'.log')).read_text();print(body,flush=True)
+ assert p.returncode==0 and digest(exe)==before
+ assert re.findall(r'^test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;',body,re.M)==[(str(count),'0','0')]
+ results.append({'target':name,'selectedCargoRow':rows[0],'actualCommand':command,'actualExit':p.returncode,'actualPassed':count,'elapsedSeconds':elapsed,'actualExecutableSHA256BeforeAndAfter':before})
+allowed={'observed.json','observed-arc.json','arc-observed.json','arc-child-status.json','arc-child.stdout.log'};observations={}
+for original in sorted((private/'tmp').rglob('*')):
+ if not original.is_file()or original.is_symlink()or original.name not in allowed:continue
+ relative=original.relative_to(private/'tmp');dest=report/'terminal-owner-observations'/relative;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(original,dest)
+ assert digest(dest)==digest(original);observations[str(relative)]={'sha256':digest(dest),'bytes':dest.stat().st_size}
+assert observations
+(report/'terminal-owner-controls.json').write_text(json.dumps({'source':os.environ['SOURCE_SHA'],'actualSourceFunction':'original Core tests via Cargo-selected executables','results':results,'observations':observations,'defaultStackOverridesAbsent':True,'privateHome':str(private/'home'),'privateRuntime':str(private/'runtime'),'fixturePrivateKeysNotCollected':True,'scope':'Actual portable13 basic owner controls and5 legacy terminal/Arc controls. Original fixture child statuses/observations copied by exact whitelist; no actual App/mobile-device/package/long-soak qualification.'},indent=2)+'\n')
+TERMINALOWNER
 native_host=$(rustc -vV | sed -n 's/^host: //p')
 test -n "$native_host"
 cargo metadata --locked --format-version 1 --filter-platform "$native_host" > "$REPORT_DIR/node-metadata.json"
