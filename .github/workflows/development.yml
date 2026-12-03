@@ -23,6 +23,16 @@ on:
         description: Client receipt ID
         required: true
         type: string
+      windows_frozen_run_id:
+        description: Diagnose an archived native-owner EXE without rebuilding the product
+        required: false
+        type: string
+        default: ''
+      windows_frozen_sha:
+        description: SHA256 of that original frozen EXE
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -202,7 +212,7 @@ jobs:
           retention-days: 3
 
   windows-installed:
-    if: inputs.task == 'windows-installed'
+    if: inputs.task == 'windows-installed' && inputs.windows_frozen_run_id == ''
     needs: prepare
     runs-on: windows-2022
     permissions: {}
@@ -328,8 +338,54 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  windows-frozen-owner:
+    if: inputs.task == 'windows-installed' && inputs.windows_frozen_run_id != ''
+    needs: prepare
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: runtime-architecture-frozen-loader-${{ inputs.request_id }}
+      cancel-in-progress: false
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-installed-receipts
+          run-id: ${{ inputs.windows_frozen_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-owner-receipts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-installed-test-package
+          run-id: ${{ inputs.windows_frozen_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-owner-package
+      - name: Diagnose the unchanged original native EXE and its DLL imports
+        env:
+          ORIGINAL_RUN: ${{ inputs.windows_frozen_run_id }}
+          FROZEN_SHA: ${{ inputs.windows_frozen_sha }}
+        run: python scripts/windows-frozen-loader.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-frozen-loader-receipts
+          path: ${{ runner.temp }}/loader-evidence
+          if-no-files-found: error
+          retention-days: 7
+
   retire-snapshot:
-    needs: [prepare, development, windows-installed]
+    needs: [prepare, development, windows-installed, windows-frozen-owner]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
