@@ -40,6 +40,7 @@ jobs:
           git rev-parse HEAD > "$RUNNER_TEMP/history-tools/source-commit"
           git rev-parse HEAD:source > "$RUNNER_TEMP/history-tools/source-tree"
           python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/history-tools/format.log"
+          cargo test --locked -p khor-node --lib codexagent_updates:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
           cargo test --locked -p khor-node --lib session_content:: 2>&1 | tee "$RUNNER_TEMP/history-tools/node.log"
           cargo test --locked -p khor-gui-core --lib history 2>&1 | tee "$RUNNER_TEMP/history-tools/core.log"
       - name: Generate authoritative frontend bindings and readonly Lab worker
