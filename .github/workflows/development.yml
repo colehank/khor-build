@@ -36,6 +36,7 @@ jobs:
           git rev-parse HEAD:source > "$RUNNER_TEMP/history-tools/source-tree"
           python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/history-tools/format.log"
           cargo test --locked -p khor-node --lib codexagent::updates::tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
+          cargo test --locked -p khor-node --lib cagent::tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/claude-adapter.log"
           cargo test --locked -p khor-node --lib session_content:: -- --skip session_content::wire_tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/node.log"
           cargo test --locked -p khor-gui-core --lib history 2>&1 | tee "$RUNNER_TEMP/history-tools/core.log"
       - name: Verify Codex media adapter cases
@@ -47,6 +48,7 @@ jobs:
           git rev-parse HEAD > "$RUNNER_TEMP/history-tools/source-commit"
           git rev-parse HEAD:source > "$RUNNER_TEMP/history-tools/source-tree"
           cargo test --locked -p khor-node --lib codexagent::updates::tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
+          cargo test --locked -p khor-node --lib cagent::tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/claude-adapter.log"
           grep -E 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/history-tools/adapter.log"
       - name: Generate authoritative frontend bindings and readonly Lab worker
         if: inputs.task != 'adapter'
