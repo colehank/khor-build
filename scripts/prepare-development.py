@@ -40,4 +40,5 @@ subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "symbolic-ref"
 subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "remote", "remove", "origin"], check=True)
 for name in ["native.sh", "development.sh", "package-lab.py", "update-lab.py", "cli-update-lab.py", "worker-storage.py", "mac-installed.sh", "mac-package-recheck.py", "mac-installer-before-permissions.py"]:
     shutil.copyfile(Path(__file__).with_name(name), output / name)
+shutil.copyfile(Path(__file__).with_name("mac-frozen-handoff-recheck.py"), output / "mac-frozen-handoff-recheck.py")
 (output / "source.json").write_text(json.dumps(info, indent=2) + "\n")
