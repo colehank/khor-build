@@ -375,7 +375,7 @@ jobs:
     timeout-minutes: 330
     permissions: {}
     concurrency:
-      group: runtime-architecture-hosted-macos-package
+      group: runtime-architecture-hosted-macos-join-${{ inputs.request_id }}
       cancel-in-progress: false
     env:
       CARGO_BUILD_JOBS: '1'
