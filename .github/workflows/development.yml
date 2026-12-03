@@ -27,6 +27,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: {workspaces: source/source, shared-key: gui-history-tools-v1, cache-on-failure: true}
       - name: Verify formatting, storage, adapter and GUI history tests
+        if: inputs.task != 'adapter'
         working-directory: source/source
         run: |
           set -euo pipefail
@@ -34,10 +35,21 @@ jobs:
           git rev-parse HEAD > "$RUNNER_TEMP/history-tools/source-commit"
           git rev-parse HEAD:source > "$RUNNER_TEMP/history-tools/source-tree"
           python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/history-tools/format.log"
-          cargo test --locked -p khor-node --lib codexagent_updates:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
+          cargo test --locked -p khor-node --lib codexagent::updates::tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
           cargo test --locked -p khor-node --lib session_content:: -- --skip session_content::wire_tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/node.log"
           cargo test --locked -p khor-gui-core --lib history 2>&1 | tee "$RUNNER_TEMP/history-tools/core.log"
+      - name: Verify Codex media adapter cases
+        if: inputs.task == 'adapter'
+        working-directory: source/source
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/history-tools"
+          git rev-parse HEAD > "$RUNNER_TEMP/history-tools/source-commit"
+          git rev-parse HEAD:source > "$RUNNER_TEMP/history-tools/source-tree"
+          cargo test --locked -p khor-node --lib codexagent::updates::tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
+          grep -E 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/history-tools/adapter.log"
       - name: Generate authoritative frontend bindings and readonly Lab worker
+        if: inputs.task != 'adapter'
         working-directory: source/source
         run: |
           set -euo pipefail
@@ -50,6 +62,7 @@ jobs:
           cp target/debug/history_tools_worker "$RUNNER_TEMP/history-tools/"
           shasum -a 256 "$RUNNER_TEMP/history-tools/history_tools_worker" > "$RUNNER_TEMP/history-tools/worker.sha256"
       - name: Verify each real-wire case in a separate process
+        if: inputs.task != 'adapter'
         id: wire
         continue-on-error: true
         working-directory: source/source
