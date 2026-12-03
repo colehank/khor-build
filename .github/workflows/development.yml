@@ -27,26 +27,26 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.95.0
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: source
+          workspaces: source/source
           shared-key: gui-history-tools-v1
           cache-on-failure: true
       - name: Verify source, formatting and compile native history code
-        working-directory: source
+        working-directory: source/source
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/history-tools"
           git rev-parse HEAD > "$RUNNER_TEMP/history-tools/source-commit"
-          git rev-parse HEAD^{tree} > "$RUNNER_TEMP/history-tools/source-tree"
+          git rev-parse HEAD:source > "$RUNNER_TEMP/history-tools/source-tree"
           python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/history-tools/format.log"
           cargo test --locked -p khor-node --lib session_content:: 2>&1 | tee "$RUNNER_TEMP/history-tools/node.log"
           cargo test --locked -p khor-gui-core --lib history 2>&1 | tee "$RUNNER_TEMP/history-tools/core.log"
       - name: Generate authoritative frontend bindings and readonly Lab worker
-        working-directory: source
+        working-directory: source/source
         run: |
           set -euo pipefail
           cargo run --locked -q -p khor-gui-core --bin gen_bindings -- "$RUNNER_TEMP/history-tools/bindings"
           cargo run --locked -q -p khor-catalog --bin gen_ts > "$RUNNER_TEMP/history-tools/catalog.ts"
-          cp ../control/history-tools/worker.rs apps/gui/core/src/bin/history_tools_worker.rs
+          cp ../../control/history-tools/worker.rs apps/gui/core/src/bin/history_tools_worker.rs
           cargo build --locked -p khor-gui-core --bin history_tools_worker
           cp target/debug/history_tools_worker "$RUNNER_TEMP/history-tools/"
           shasum -a 256 "$RUNNER_TEMP/history-tools/history_tools_worker" > "$RUNNER_TEMP/history-tools/worker.sha256"
