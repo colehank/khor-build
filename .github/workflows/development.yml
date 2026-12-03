@@ -29,6 +29,7 @@ jobs:
         with:
           workspaces: source
           shared-key: gui-history-tools-v1
+          cache-on-failure: true
       - name: Verify source, formatting and compile native history code
         working-directory: source
         run: |
