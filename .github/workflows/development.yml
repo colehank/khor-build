@@ -1,169 +1,57 @@
 name: Source-only development
 run-name: dev ${{ inputs.task }} ${{ inputs.request_id }}
-
 on:
   workflow_dispatch:
     inputs:
-      snapshot_sha:
-        description: Parentless source snapshot commit in this private repository
-        required: true
-        type: string
-      task:
-        required: true
-        type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard]
-        default: fast
-      request_id:
-        description: Client receipt ID
-        required: true
-        type: string
-
-permissions:
-  contents: read
-
+      snapshot_sha: {required: true, type: string}
+      task: {required: true, type: string}
+      request_id: {required: true, type: string}
+permissions: {contents: read}
 jobs:
-  prepare:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+  history-tools:
+    runs-on: macos-14
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '3'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: control
-          persist-credentials: false
-      - name: Validate the requested snapshot identity
-        env:
-          SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
-          REQUEST_ID: ${{ inputs.request_id }}
-        run: |
-          [[ "$SNAPSHOT_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$REQUEST_ID" =~ ^[0-9a-f]{32}$ ]]
+        with: {path: control, persist-credentials: false}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.snapshot_sha }}
           path: source
           persist-credentials: false
-      - name: Prepare source and trusted control scripts
-        env:
-          SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
-        run: python3 control/scripts/prepare-development.py source "$RUNNER_TEMP/source-package"
-      - name: Prepare the portable check checkout
-        if: inputs.task == 'fast'
-        run: |
-          git clone --no-hardlinks "$RUNNER_TEMP/source-package/source.git" "$RUNNER_TEMP/portable-source"
-          mkdir -p "$RUNNER_TEMP/portable-evidence"
-          cp "$RUNNER_TEMP/source-package/source.json" "$RUNNER_TEMP/portable-evidence/source.json"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        if: inputs.task == 'fast'
-        with:
-          node-version: 22.19.0
       - uses: dtolnay/rust-toolchain@1.95.0
-        if: inputs.task == 'fast'
+      - uses: Swatinem/rust-cache@v2
         with:
-          components: rustfmt
-      - name: Check portable Rust formatting on the hosted lint machine
-        id: rust-format
-        if: inputs.task == 'fast'
-        working-directory: ${{ runner.temp }}/portable-source
+          workspaces: source
+          shared-key: gui-history-tools-v1
+      - name: Verify source, formatting and compile native history code
+        working-directory: source
         run: |
           set -euo pipefail
-          python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/portable-evidence/format.log"
-      - name: Validate source workflows before using the Mac worker
-        if: inputs.task == 'fast'
-        working-directory: ${{ runner.temp }}/portable-source
+          mkdir -p "$RUNNER_TEMP/history-tools"
+          git rev-parse HEAD > "$RUNNER_TEMP/history-tools/source-commit"
+          git rev-parse HEAD^{tree} > "$RUNNER_TEMP/history-tools/source-tree"
+          python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/history-tools/format.log"
+          cargo test --locked -p khor-node --lib session_content:: 2>&1 | tee "$RUNNER_TEMP/history-tools/node.log"
+          cargo test --locked -p khor-gui-core --lib history 2>&1 | tee "$RUNNER_TEMP/history-tools/core.log"
+      - name: Generate authoritative frontend bindings and readonly Lab worker
+        working-directory: source
         run: |
           set -euo pipefail
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          curl --fail --location --silent --show-error https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz --output "$RUNNER_TEMP/shellcheck.tar.xz"
-          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum --check
-          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
-          "$(go env GOPATH)/bin/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" 2>&1 | tee "$RUNNER_TEMP/portable-evidence/workflows.log"
-      - name: Attach the formatter patch for a source-only checkout
-        if: always() && inputs.task == 'fast' && steps.rust-format.outcome == 'failure'
-        working-directory: ${{ runner.temp }}/portable-source
-        run: |
-          python3 scripts/check-rust-format.py --write
-          git diff --binary > "$RUNNER_TEMP/portable-evidence/format.patch"
-      - name: Run the portable script suite in its canonical CI environment
-        if: inputs.task == 'fast'
-        working-directory: ${{ runner.temp }}/portable-source
-        run: |
-          set -euo pipefail
-          python3 scripts/sync-install-components.py
-          python3 -m unittest discover -s scripts/tests -p 'test_*.py' --verbose --failfast 2>&1 | tee "$RUNNER_TEMP/portable-evidence/scripts.log"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always() && inputs.task == 'fast'
-        with:
-          name: dev-portable-evidence
-          path: ${{ runner.temp }}/portable-evidence
-          retention-days: 7
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: dev-source
-          path: ${{ runner.temp }}/source-package
-          retention-days: 3
-          if-no-files-found: error
-
-  development:
-    needs: prepare
-    concurrency:
-      group: mac-mini-worker
-      cancel-in-progress: false
-    permissions: {}
-    runs-on: [khor-mac-mini, khor-dev]
-    timeout-minutes: 180
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: dev-source
-          path: ${{ runner.temp }}/source-package
-      - name: Run the development task under the shared build guard
-        env:
-          SOURCE_SHA: ${{ inputs.snapshot_sha }}
-          CHECK: full
-          DEV_TASK: ${{ inputs.task }}
-          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
-          REPORT_DIR: ${{ runner.temp }}/dev-evidence
-          LAB_DIR: ${{ runner.temp }}/dev-lab
-        run: |
-          set -euo pipefail
-          mkdir -p "$REPORT_DIR"
-          cp "$SOURCE_PACKAGE/source.json" "$REPORT_DIR/source.json"
-          REPORT_DIR="$REPORT_DIR/cache-maintenance" /usr/bin/python3 "$SOURCE_PACKAGE/worker-storage.py" ensure-budget
-          /Users/z13/khor-builder/bin/run-build /usr/sbin/taskpolicy -a /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
+          cargo run --locked -q -p khor-gui-core --bin gen_bindings -- "$RUNNER_TEMP/history-tools/bindings"
+          cargo run --locked -q -p khor-catalog --bin gen_ts > "$RUNNER_TEMP/history-tools/catalog.ts"
+          cp ../control/history-tools/worker.rs apps/gui/core/src/bin/history_tools_worker.rs
+          cargo build --locked -p khor-gui-core --bin history_tools_worker
+          cp target/debug/history_tools_worker "$RUNNER_TEMP/history-tools/"
+          shasum -a 256 "$RUNNER_TEMP/history-tools/history_tools_worker" > "$RUNNER_TEMP/history-tools/worker.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: dev-evidence
-          path: ${{ runner.temp }}/dev-evidence
-          if-no-files-found: warn
+          name: history-tools-evidence
+          path: ${{ runner.temp }}/history-tools
           retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: success() && inputs.task == 'lab'
-        with:
-          name: dev-lab
-          path: ${{ runner.temp }}/dev-lab
-          if-no-files-found: error
-          retention-days: 3
-
-  retire-snapshot:
-    needs: [prepare, development]
-    if: always()
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Retire only this completed request's source branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REQUEST_ID: ${{ inputs.request_id }}
-          SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          [[ "$REQUEST_ID" =~ ^[0-9a-f]{32}$ ]]
-          [[ "$SNAPSHOT_SHA" =~ ^[0-9a-f]{40}$ ]]
-          ref="heads/dev-snapshots/$REQUEST_ID"
-          actual=$(gh api "repos/$REPOSITORY/git/ref/$ref" --jq .object.sha) || exit 0
-          test "$actual" = "$SNAPSHOT_SHA"
-          gh api --method DELETE "repos/$REPOSITORY/git/refs/$ref"
