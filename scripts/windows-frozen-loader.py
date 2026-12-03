@@ -114,7 +114,27 @@ print(json.dumps({'launch': launch, 'missing': [p for p in probes if p.get('load
 assert result.returncode & 0xffffffff in (0, 0xc0000139), 'Unexpected launch failure; retain diagnostics'
 test_program = program
 test_digest = expected
+inventory = result.stdout
+sidecar_result = None
 if result.returncode:
+    sidecar = program.with_name(program.name + '.manifest')
+    sidecar.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <dependency><dependentAssembly>
+    <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>
+  </dependentAssembly></dependency>
+</assembly>
+''', encoding='utf-8')
+    sidecar_result = subprocess.run(command, env=environment, cwd=private, capture_output=True, timeout=30)
+    (output / 'sidecar-inventory.stdout.log').write_bytes(sidecar_result.stdout)
+    (output / 'sidecar-inventory.stderr.log').write_bytes(sidecar_result.stderr)
+    sidecar_receipt = dict(exit=sidecar_result.returncode, originalSHA256Still=sha(program),
+                           sidecarSHA256=sha(sidecar), sidecar=sidecar.read_text(), originalExeModified=False)
+    (output / 'sidecar-experiment.json').write_text(json.dumps(sidecar_receipt, indent=2) + '\n')
+    assert sha(program) == expected
+    if sidecar_result.returncode == 0:
+        inventory = sidecar_result.stdout
+if result.returncode and sidecar_result.returncode:
     # A controlled resource-only experiment, after preserving the original
     # failure. The archived original is never modified, rebuilt or repacked.
     assert any(e['dll'].lower() == 'comctl32.dll' and
@@ -164,8 +184,6 @@ if result.returncode:
     (output / 'manifest-experiment.json').write_text(json.dumps(experiment, indent=2) + '\n')
     assert after.returncode == 0, 'Common Controls experiment did not repair launch'
     inventory = after.stdout
-else:
-    inventory = result.stdout
 prefix = 'window_transport::tests::'
 expected_names = sorted(prefix + name for name in [
     'window_transport_admits_only_the_window_and_its_credential',
@@ -188,6 +206,7 @@ observed = [json.loads(line.split('WINDOW_SHARED_OWNER ', 1)[1]) for line in log
 test_receipt = dict(exit=tests.returncode, counts=counts, executed=executed, observations=observed,
                     command=command, originalSource=source, frozenSHA256=expected,
                     testProgramSHA256=test_digest, resourceExperiment=test_program != program,
+                    externalManifest=sidecar_result is not None and sidecar_result.returncode == 0,
                     defaultThreadStacks=True, productRebuilt=False, installedAcceptance=False)
 (output / 'original-five-result.json').write_text(json.dumps(test_receipt, indent=2) + '\n')
 assert sha(program) == expected and sha(test_program) == test_digest
