@@ -380,9 +380,20 @@ jobs:
         if: always()
         with:
           name: windows-frozen-loader-receipts
-          path: ${{ runner.temp }}/loader-evidence
+          path: |
+            ${{ runner.temp }}/loader-evidence/*.json
+            ${{ runner.temp }}/loader-evidence/*.log
+            ${{ runner.temp }}/loader-evidence/*.manifest
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-frozen-loader-program
+          path: ${{ runner.temp }}/loader-evidence/manifest-only-control.exe
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
 
   retire-snapshot:
     needs: [prepare, development, windows-installed, windows-frozen-owner]

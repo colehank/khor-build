@@ -174,7 +174,8 @@ expected_names = sorted(prefix + name for name in [
     'shared_window_external_search_uses_fixed_root_and_original_reply',
     'shared_window_owned_commands_use_actual_node_and_refuse_retired_owner',
 ])
-assert sorted(re.findall(r'^([^ ]+): test$', inventory.decode('utf-8'), re.M)) == expected_names
+inventory_text = inventory.decode('utf-8').replace('\r\n', '\n')
+assert sorted(re.findall(r'^([^ \r\n]+): test$', inventory_text, re.M)) == expected_names
 command = [str(test_program), prefix, '--include-ignored', '--show-output', '--test-threads=1']
 with (output / 'original-five-tests.log').open('wb') as stream:
     tests = subprocess.run(command, env=environment, cwd=private, stdout=stream,
