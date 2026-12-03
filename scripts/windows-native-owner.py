@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+from windows_pe import prepare_common_controls
 
 
 def sha(path):
@@ -45,13 +46,21 @@ artifact = artifacts[0]
 assert Path(artifact['manifest_path']) == root / 'apps/gui/src-tauri/Cargo.toml'
 assert artifact['profile']['opt_level'] == '3' and not artifact['profile']['debug_assertions']
 original = Path(artifact['executable'])
+compiled = work / 'compiled-window-transport-tests.exe'
+shutil.copy2(original, compiled)
+compiled.chmod(0o500)
+compiled_digest = sha(compiled)
+assert sha(original) == compiled_digest
 program = work / 'khor-window-transport-tests.exe'
 shutil.copy2(original, program)
+activation = prepare_common_controls(program, work)
 program.chmod(0o500)
 digest = sha(program)
-assert sha(original) == digest
+assert sha(original) == sha(compiled) == compiled_digest
 (work / 'frozen.json').write_text(json.dumps(dict(artifact=artifact, sha256=digest,
-                                                bytes=program.stat().st_size), indent=2) + '\n')
+                                                bytes=program.stat().st_size,
+                                                compiledSHA256=compiled_digest,
+                                                activation=activation), indent=2) + '\n')
 environment = os.environ.copy()
 private = Path(os.environ['RUNNER_TEMP']) / 'native-owner-private'
 for name in ['home', 'runtime', 'tmp']:
@@ -82,6 +91,7 @@ with (work / 'tests.log').open('wb') as stream:
     result = subprocess.run(command, env=environment, cwd=private, stdout=stream,
                             stderr=subprocess.STDOUT, timeout=300)
 assert sha(program) == digest
+assert sha(compiled) == compiled_digest
 log = (work / 'tests.log').read_text(encoding='utf-8')
 counts = re.findall(r'test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;', log)
 executed = re.findall(r'^test (\S+) \.\.\. (ok|FAILED)$', log, re.M)

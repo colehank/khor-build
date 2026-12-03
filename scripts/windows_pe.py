@@ -82,5 +82,48 @@ def section_digests(path):
         return result
 
 
+def prepare_common_controls(program, output):
+    """Prepare this test's Windows activation resource, retaining every code byte."""
+    import os
+    import subprocess
+    import xml.etree.ElementTree as ET
+
+    assert os.name == 'nt'
+    before = section_digests(program)
+    tools = list((Path(os.environ['ProgramFiles(x86)']) / 'Windows Kits/10/bin').glob('*/x64/mt.exe'))
+    assert tools, 'Windows SDK manifest tool unavailable'
+    mt = sorted(tools, key=lambda p: p.parent.parent.name)[-1]
+    extracted = output / 'compiled.manifest'
+    result = subprocess.run([str(mt), f'-inputresource:{program};#1', '-out:' + str(extracted)],
+                            capture_output=True, timeout=30)
+    (output / 'manifest-extract.log').write_bytes(result.stdout + result.stderr)
+    namespace = 'urn:schemas-microsoft-com:asm.v1'
+    ET.register_namespace('', namespace)
+    assembly = ET.fromstring(extracted.read_bytes()) if result.returncode == 0 else ET.Element(
+        '{' + namespace + '}assembly', manifestVersion='1.0')
+    identities = [e for e in assembly.iter() if e.attrib.get('name') == 'Microsoft.Windows.Common-Controls']
+    if identities:
+        assert len(identities) == 1 and identities[0].attrib.get('version') == '6.0.0.0'
+    else:
+        dependency = ET.SubElement(assembly, '{' + namespace + '}dependency')
+        dependent = ET.SubElement(dependency, '{' + namespace + '}dependentAssembly')
+        ET.SubElement(dependent, '{' + namespace + '}assemblyIdentity', {
+            'type': 'win32', 'name': 'Microsoft.Windows.Common-Controls', 'version': '6.0.0.0',
+            'processorArchitecture': '*', 'publicKeyToken': '6595b64144ccf1df', 'language': '*',
+        })
+        manifest = output / 'common-controls.manifest'
+        ET.ElementTree(assembly).write(manifest, encoding='utf-8', xml_declaration=True)
+        changed = subprocess.run([str(mt), '-manifest', str(manifest), f'-outputresource:{program};#1'],
+                                 capture_output=True, timeout=30)
+        (output / 'manifest-apply.log').write_bytes(changed.stdout + changed.stderr)
+        assert changed.returncode == 0
+    after = section_digests(program)
+    assert {k: v for k, v in before.items() if k != '.rsrc'} == {
+        k: v for k, v in after.items() if k != '.rsrc'
+    }, 'Preparing the activation resource must preserve every original code and data section'
+    return dict(compiledSections=before, preparedSections=after, alreadyActivated=bool(identities),
+                originalCodeAndDataUnchanged=True)
+
+
 if __name__ == '__main__':
     print(json.dumps(imports(sys.argv[1]), indent=2))
