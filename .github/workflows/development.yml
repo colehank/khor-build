@@ -21,18 +21,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {path: control, persist-credentials: false}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.snapshot_sha }}
-          path: source
-          persist-credentials: false
+        with: {ref: '${{ inputs.snapshot_sha }}', path: source, persist-credentials: false}
       - uses: dtolnay/rust-toolchain@1.95.0
         with: {components: rustfmt}
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: source/source
-          shared-key: gui-history-tools-v1
-          cache-on-failure: true
-      - name: Verify source, formatting and compile native history code
+        with: {workspaces: source/source, shared-key: gui-history-tools-v1, cache-on-failure: true}
+      - name: Verify formatting, storage, adapter and GUI history tests
         working-directory: source/source
         run: |
           set -euo pipefail
@@ -42,10 +36,6 @@ jobs:
           python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/history-tools/format.log"
           cargo test --locked -p khor-node --lib codexagent_updates:: 2>&1 | tee "$RUNNER_TEMP/history-tools/adapter.log"
           cargo test --locked -p khor-node --lib session_content:: -- --skip session_content::wire_tests:: 2>&1 | tee "$RUNNER_TEMP/history-tools/node.log"
-          cargo test --locked -p khor-node --lib session_content::wire_tests:: -- --list > "$RUNNER_TEMP/history-tools/wire-list.txt"
-          sed -n '/^session_content::wire_tests::/s/: test$//p' "$RUNNER_TEMP/history-tools/wire-list.txt" | while IFS= read -r test; do
-            cargo test --locked -p khor-node --lib "$test" -- --exact 2>&1 | tee -a "$RUNNER_TEMP/history-tools/wire.log"
-          done
           cargo test --locked -p khor-gui-core --lib history 2>&1 | tee "$RUNNER_TEMP/history-tools/core.log"
       - name: Generate authoritative frontend bindings and readonly Lab worker
         working-directory: source/source
@@ -57,9 +47,34 @@ jobs:
           cargo build --locked -p khor-gui-core --bin history_tools_worker
           cp target/debug/history_tools_worker "$RUNNER_TEMP/history-tools/"
           shasum -a 256 "$RUNNER_TEMP/history-tools/history_tools_worker" > "$RUNNER_TEMP/history-tools/worker.sha256"
+      - name: Verify each real-wire case in a separate process
+        id: wire
+        continue-on-error: true
+        working-directory: source/source
+        run: |
+          set -euo pipefail
+          cargo test --locked -p khor-node --lib session_content::wire_tests:: -- --list > "$RUNNER_TEMP/history-tools/wire-list.txt"
+          failed=0
+          while IFS= read -r test; do
+            if ! cargo test --locked -p khor-node --lib "$test" -- --exact 2>&1 | tee -a "$RUNNER_TEMP/history-tools/wire.log"; then failed=1; fi
+          done < <(sed -n '/^session_content::wire_tests::/s/: test$//p' "$RUNNER_TEMP/history-tools/wire-list.txt")
+          exit "$failed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.wire.outcome == 'failure'
+        with: {repository: colehank/khor, ref: d96c557686ce088af4da1dca6416cca267ac60bd, path: baseline, persist-credentials: false}
+      - name: Compare failing transport contract against unchanged baseline
+        if: steps.wire.outcome == 'failure'
+        continue-on-error: true
+        working-directory: baseline
+        env:
+          CARGO_TARGET_DIR: '${{ github.workspace }}/source/source/target'
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > "$RUNNER_TEMP/history-tools/baseline-commit"
+          cargo test --locked -p khor-node --lib session_content::wire_tests::canonical_content_routes_without_metadata_owner_and_cancels_through_busy_real_wires -- --exact 2>&1 | tee "$RUNNER_TEMP/history-tools/baseline-wire.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
-        with:
-          name: history-tools-evidence
-          path: ${{ runner.temp }}/history-tools
-          retention-days: 7
+        with: {name: history-tools-evidence, path: '${{ runner.temp }}/history-tools', retention-days: 7}
+      - name: Report transport verification outcome
+        if: always() && steps.wire.outcome == 'failure'
+        run: exit 1
