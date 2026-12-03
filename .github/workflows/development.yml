@@ -208,7 +208,7 @@ jobs:
     permissions: {}
     timeout-minutes: 300
     concurrency:
-      group: runtime-architecture-hosted-windows
+      group: runtime-architecture-hosted-windows-shared-owner-${{ inputs.request_id }}
       cancel-in-progress: false
     env:
       CARGO_BUILD_JOBS: '1'
@@ -281,6 +281,12 @@ jobs:
           python scripts/release_manifest.py verify --root frontend
           cargo clean --target-dir "$CARGO_TARGET_DIR"
           df -h .
+      - name: Check the actual Windows foreground command transport
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          python "$RUNNER_TEMP/source-package/windows-native-owner.py"
       - name: Build the MSI, check its host, and build the scripted ACP fixture
         working-directory: product
         shell: bash
@@ -302,7 +308,11 @@ jobs:
         if: always()
         with:
           name: windows-installed-receipts
-          path: ${{ runner.temp }}/installed-evidence/*.json
+          path: |
+            ${{ runner.temp }}/installed-evidence/*.json
+            ${{ runner.temp }}/installed-evidence/native-owner/*.json
+            ${{ runner.temp }}/installed-evidence/native-owner/*.jsonl
+            ${{ runner.temp }}/installed-evidence/native-owner/*.log
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -313,6 +323,7 @@ jobs:
             product/desktop-product/*.msi
             product/desktop-product/receipt.json
             product/target/x86_64-pc-windows-msvc/release/acp-stub.exe
+            ${{ runner.temp }}/installed-evidence/native-owner/*.exe
           if-no-files-found: warn
           retention-days: 7
           compression-level: 0
