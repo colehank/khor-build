@@ -64,7 +64,7 @@ jobs:
           cp target/debug/history_tools_worker "$RUNNER_TEMP/history-tools/"
           shasum -a 256 "$RUNNER_TEMP/history-tools/history_tools_worker" > "$RUNNER_TEMP/history-tools/worker.sha256"
       - name: Verify each real-wire case in a separate process
-        if: inputs.task != 'adapter'
+        if: inputs.task != 'adapter' && inputs.task != 'results'
         id: wire
         continue-on-error: true
         working-directory: source/source
