@@ -77,3 +77,10 @@ branch. Source/Lab artifacts expire after 3 days; evidence after 7 days.
 An interrupted dispatch can leave a source branch; compare the local request
 receipt and active runs before retiring it. Public Khor PRs still cannot dispatch
 these jobs, and signed shipping remains on trusted GitHub-hosted machines.
+
+The isolated `verify/runtime-windows-frozen-msi-20261204` control branch can finish
+the original installation gate for run 47286340592's sealed d04 MSI. It downloads
+that run's original source bundle, package and receipts, checks the pinned source
+and MSI digests, builds only the same-source ACP stub, and invokes the original
+installer check with native drag and desktop parity. The App is not rebuilt.
+This is evidence for the archived package only, not a current-source or release pass.
