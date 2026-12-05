@@ -1,0 +1,16 @@
+[package]
+name = "khor-web"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+khor-catalog.workspace = true
+khor-gui-core = { path = "../../apps/gui/core" }
+khor-node.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
