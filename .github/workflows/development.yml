@@ -216,7 +216,7 @@ jobs:
     needs: prepare
     runs-on: windows-2022
     permissions: {}
-    timeout-minutes: 300
+    timeout-minutes: 360
     concurrency:
       group: runtime-architecture-hosted-windows-shared-owner-${{ inputs.request_id }}
       cancel-in-progress: false
