@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -58,6 +58,18 @@ jobs:
           ref: ${{ inputs.snapshot_sha }}
           path: source
           persist-credentials: false
+      - name: Validate the split Windows workflow and trusted scripts
+        if: inputs.task == 'windows-installed' || inputs.task == 'windows-split-check'
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -shellcheck= -pyflakes= control/.github/workflows/development.yml
+          python3 - <<'PYTHON'
+          import ast, pathlib
+          root = pathlib.Path('control/scripts')
+          for name in ('windows_stage_common.py', 'windows-stage-source.py', 'windows-shared-frontend.py', 'merge-windows-installed.py', 'windows-native-owner.py'):
+              ast.parse((root / name).read_text(), filename=name)
+          PYTHON
       - name: Prepare source and trusted control scripts
         env:
           SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
@@ -121,7 +133,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed'
+    if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -211,14 +223,14 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  windows-installed:
+  windows-frontend:
     if: inputs.task == 'windows-installed' && inputs.windows_frozen_run_id == ''
     needs: prepare
     runs-on: windows-2022
     permissions: {}
     timeout-minutes: 360
     concurrency:
-      group: runtime-architecture-hosted-windows-shared-owner-${{ inputs.request_id }}
+      group: runtime-architecture-hosted-windows-frontend-${{ inputs.request_id }}
       cancel-in-progress: false
     env:
       CARGO_BUILD_JOBS: '1'
@@ -227,6 +239,8 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: '0'
       TARGET: x86_64-pc-windows-msvc
       PYTHONUTF8: '1'
+      WINDOWS_SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+      WINDOWS_REQUEST_ID: ${{ inputs.request_id }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -271,6 +285,10 @@ jobs:
           "KHOR_AGENT_BUNDLE=$env:GITHUB_WORKSPACE/product/apps/agent/dist/khor-agent" >> $env:GITHUB_ENV
           Set-Location product
           python scripts/release_manifest.py build-env
+      - name: Record materialized tracked source bytes
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" materialized
       - name: Build the Windows Agent and frontend from the same tree
         working-directory: product
         shell: bash
@@ -291,12 +309,225 @@ jobs:
           python scripts/release_manifest.py verify --root frontend
           cargo clean --target-dir "$CARGO_TARGET_DIR"
           df -h .
+      - name: Record after-frontend tracked source bytes
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" after-frontend
+      - name: Freeze one physical frontend and Agent for both workers
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-shared-frontend.py" freeze
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-shared-inputs
+          path: ${{ runner.temp }}/windows-shared-inputs
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-frontend-receipts
+          path: ${{ runner.temp }}/installed-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows-native-owner:
+    if: inputs.task == 'windows-installed' && inputs.windows_frozen_run_id == ''
+    needs: [prepare, windows-frontend]
+    runs-on: windows-2022
+    permissions: {}
+    timeout-minutes: 360
+    concurrency:
+      group: runtime-architecture-hosted-windows-native-owner-${{ inputs.request_id }}
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      TARGET: x86_64-pc-windows-msvc
+      PYTHONUTF8: '1'
+      WINDOWS_SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+      WINDOWS_REQUEST_ID: ${{ inputs.request_id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - name: Install the pinned Windows x64 baseline Bun compiler
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'bun-windows-x64-baseline.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'bun-windows-x64-baseline'
+          Invoke-WebRequest -Uri 'https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-windows-x64-baseline.zip' -OutFile $zip -MaximumRetryCount 3
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '538f9c846355d9e847b2671bc00c47da4229a0befb24df3282b739770f3b475f') { throw 'Bun release digest mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bins = @(Get-ChildItem $dir -Recurse -File -Filter bun.exe)
+          if ($bins.Count -ne 1) { throw 'Expected one Bun executable' }
+          $bin = $bins[0].FullName
+          if ((& $bin --version) -ne '1.3.14') { throw 'Unexpected Bun version' }
+          & $bin --revision
+          $bins[0].DirectoryName >> $env:GITHUB_PATH
+      - name: Materialize the verified source in an isolated Windows job
+        shell: pwsh
+        env:
+          SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'source-package'
+          $receipt = Get-Content "$package/source.json" -Raw | ConvertFrom-Json
+          if ($receipt.snapshot_commit -ne $env:SNAPSHOT) { throw 'Snapshot mismatch' }
+          git -c core.longpaths=true clone --config core.autocrlf=false --config core.longpaths=true --no-hardlinks "$package/source.git" product
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git -C product rev-parse HEAD) -ne $receipt.build_commit -or
+              (git -C product rev-parse 'HEAD^{tree}') -ne $receipt.tree) { throw 'Materialized tree mismatch' }
+          New-Item -Type Directory "$env:RUNNER_TEMP/installed-evidence", "$env:RUNNER_TEMP/khor-test-home" | Out-Null
+          Copy-Item "$package/source.json" "$env:RUNNER_TEMP/installed-evidence/source.json"
+          "KHOR_HOME=$env:RUNNER_TEMP/khor-test-home/store" >> $env:GITHUB_ENV
+          "KHOR_RUNTIME_DIR=$env:RUNNER_TEMP/khor-test-home/runtime" >> $env:GITHUB_ENV
+          "KHOR_AGENT_BUNDLE=$env:GITHUB_WORKSPACE/product/apps/agent/dist/khor-agent" >> $env:GITHUB_ENV
+          Set-Location product
+          python scripts/release_manifest.py build-env
+      - name: Record materialized tracked source bytes
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" materialized
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-shared-inputs
+          path: ${{ runner.temp }}/windows-shared-inputs
+      - name: Stage the identical verified frontend and Agent
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix apps/gui
+          python "$RUNNER_TEMP/source-package/windows-shared-frontend.py" stage
+          python scripts/release_manifest.py verify --root frontend
+      - name: Record after-frontend tracked source bytes
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" after-frontend
       - name: Check the actual Windows foreground command transport
         working-directory: product
         shell: bash
         run: |
           set -euo pipefail
           python "$RUNNER_TEMP/source-package/windows-native-owner.py"
+      - name: Record after-verification tracked source bytes
+        if: always()
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" after-verification
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-native-owner-receipts
+          path: |
+            ${{ runner.temp }}/installed-evidence/*.json
+            ${{ runner.temp }}/installed-evidence/native-owner/*.json
+            ${{ runner.temp }}/installed-evidence/native-owner/*.jsonl
+            ${{ runner.temp }}/installed-evidence/native-owner/*.log
+            ${{ runner.temp }}/installed-evidence/native-owner/*.manifest
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-native-owner-test-images
+          path: ${{ runner.temp }}/installed-evidence/native-owner/*.exe
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+
+  windows-package-installed:
+    if: inputs.task == 'windows-installed' && inputs.windows_frozen_run_id == ''
+    needs: [prepare, windows-frontend]
+    runs-on: windows-2022
+    permissions: {}
+    timeout-minutes: 360
+    concurrency:
+      group: runtime-architecture-hosted-windows-package-installed-${{ inputs.request_id }}
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      TARGET: x86_64-pc-windows-msvc
+      PYTHONUTF8: '1'
+      WINDOWS_SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+      WINDOWS_REQUEST_ID: ${{ inputs.request_id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - name: Install the pinned Windows x64 baseline Bun compiler
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'bun-windows-x64-baseline.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'bun-windows-x64-baseline'
+          Invoke-WebRequest -Uri 'https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-windows-x64-baseline.zip' -OutFile $zip -MaximumRetryCount 3
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '538f9c846355d9e847b2671bc00c47da4229a0befb24df3282b739770f3b475f') { throw 'Bun release digest mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bins = @(Get-ChildItem $dir -Recurse -File -Filter bun.exe)
+          if ($bins.Count -ne 1) { throw 'Expected one Bun executable' }
+          $bin = $bins[0].FullName
+          if ((& $bin --version) -ne '1.3.14') { throw 'Unexpected Bun version' }
+          & $bin --revision
+          $bins[0].DirectoryName >> $env:GITHUB_PATH
+      - name: Materialize the verified source in an isolated Windows job
+        shell: pwsh
+        env:
+          SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'source-package'
+          $receipt = Get-Content "$package/source.json" -Raw | ConvertFrom-Json
+          if ($receipt.snapshot_commit -ne $env:SNAPSHOT) { throw 'Snapshot mismatch' }
+          git -c core.longpaths=true clone --config core.autocrlf=false --config core.longpaths=true --no-hardlinks "$package/source.git" product
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git -C product rev-parse HEAD) -ne $receipt.build_commit -or
+              (git -C product rev-parse 'HEAD^{tree}') -ne $receipt.tree) { throw 'Materialized tree mismatch' }
+          New-Item -Type Directory "$env:RUNNER_TEMP/installed-evidence", "$env:RUNNER_TEMP/khor-test-home" | Out-Null
+          Copy-Item "$package/source.json" "$env:RUNNER_TEMP/installed-evidence/source.json"
+          "KHOR_HOME=$env:RUNNER_TEMP/khor-test-home/store" >> $env:GITHUB_ENV
+          "KHOR_RUNTIME_DIR=$env:RUNNER_TEMP/khor-test-home/runtime" >> $env:GITHUB_ENV
+          "KHOR_AGENT_BUNDLE=$env:GITHUB_WORKSPACE/product/apps/agent/dist/khor-agent" >> $env:GITHUB_ENV
+          Set-Location product
+          python scripts/release_manifest.py build-env
+      - name: Record materialized tracked source bytes
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" materialized
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-shared-inputs
+          path: ${{ runner.temp }}/windows-shared-inputs
+      - name: Stage the identical verified frontend and Agent
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix apps/gui
+          python "$RUNNER_TEMP/source-package/windows-shared-frontend.py" stage
+          python scripts/release_manifest.py verify --root frontend
+      - name: Record after-frontend tracked source bytes
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" after-frontend
       - name: Build the MSI, check its host, and build the scripted ACP fixture
         working-directory: product
         shell: bash
@@ -314,27 +545,76 @@ jobs:
           set -euo pipefail
           python scripts/check-desktop-installer.py --package desktop-product/khor-windows-x86_64.msi --acp-fixture "target/$TARGET/release/acp-stub.exe" --native-drag --desktop-parity --output "$RUNNER_TEMP/installed-evidence/installation.json"
           python scripts/release_manifest.py verify --root desktop-product
+      - name: Record after-verification tracked source bytes
+        if: always()
+        working-directory: product
+        shell: bash
+        run: python "$RUNNER_TEMP/source-package/windows-stage-source.py" after-verification
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-package-installed-receipts
+          path: ${{ runner.temp }}/installed-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-package-installed-test-package
+          path: |
+            product/desktop-product/*.msi
+            product/desktop-product/receipt.json
+            product/target/x86_64-pc-windows-msvc/release/acp-stub.exe
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+
+  windows-installed:
+    if: always() && inputs.task == 'windows-installed' && inputs.windows_frozen_run_id == ''
+    needs: [prepare, windows-frontend, windows-native-owner, windows-package-installed]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 20
+    env:
+      WINDOWS_SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+      WINDOWS_REQUEST_ID: ${{ inputs.request_id }}
+      WINDOWS_STAGE_NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        continue-on-error: true
+        with:
+          name: windows-shared-inputs
+          path: ${{ runner.temp }}/windows-shared-inputs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        continue-on-error: true
+        with:
+          pattern: windows-*-receipts
+          merge-multiple: false
+          path: ${{ runner.temp }}/windows-stages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        continue-on-error: true
+        with:
+          pattern: windows-*-test-*
+          merge-multiple: false
+          path: ${{ runner.temp }}/windows-stages
+      - name: Join only matching completed native and installed Windows evidence
+        run: python3 "$RUNNER_TEMP/source-package/merge-windows-installed.py"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: windows-installed-receipts
-          path: |
-            ${{ runner.temp }}/installed-evidence/*.json
-            ${{ runner.temp }}/installed-evidence/native-owner/*.json
-            ${{ runner.temp }}/installed-evidence/native-owner/*.jsonl
-            ${{ runner.temp }}/installed-evidence/native-owner/*.log
-            ${{ runner.temp }}/installed-evidence/native-owner/*.manifest
+          path: ${{ runner.temp }}/windows-joined/receipts
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: windows-installed-test-package
-          path: |
-            product/desktop-product/*.msi
-            product/desktop-product/receipt.json
-            product/target/x86_64-pc-windows-msvc/release/acp-stub.exe
-            ${{ runner.temp }}/installed-evidence/native-owner/*.exe
+          path: ${{ runner.temp }}/windows-joined/test-package
           if-no-files-found: warn
           retention-days: 7
           compression-level: 0
@@ -397,7 +677,7 @@ jobs:
           compression-level: 0
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, windows-frozen-owner]
+    needs: [prepare, development, windows-frontend, windows-native-owner, windows-package-installed, windows-installed, windows-frozen-owner]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
