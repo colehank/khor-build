@@ -428,6 +428,9 @@ jobs:
       - name: Install and exercise the packaged macOS app and CLI
         working-directory: product
         run: bash "$RUNNER_TEMP/source-package/mac-installed.sh" installed
+      - name: Verify development windows retain an independent resident and terminal
+        working-directory: product
+        run: bash "$RUNNER_TEMP/source-package/mac-installed.sh" development
       - name: Freeze the exact macOS test package for follow-up
         if: always()
         run: |

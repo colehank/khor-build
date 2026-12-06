@@ -51,6 +51,11 @@ case "$1" in
     python3 scripts/check-desktop-installer.py --package "${packages[0]}" --output "$evidence/installation.json"
     python3 scripts/release_manifest.py verify --root mac-build
     ;;
+  development)
+    programs="target/$TARGET/release/bundle/macos/Khor.app/Contents/MacOS"
+    python3 scripts/check-development-resident.py "$programs/khor-gui" "$programs/khor" \
+      --report "$evidence/development-window" 2>&1 | tee "$evidence/development-window.log"
+    ;;
   *) exit 2 ;;
 esac
 df -h "$RUNNER_TEMP"
