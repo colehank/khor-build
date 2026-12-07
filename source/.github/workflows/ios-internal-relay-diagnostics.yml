@@ -1,0 +1,119 @@
+name: iOS internal relay diagnostics
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_visibility:
+        description: Check the existing build in App Store Connect without uploading
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ios-internal-relay-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  visibility:
+    if: github.ref == 'refs/heads/main' && inputs.check_visibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: apple-testflight
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read the existing internal TestFlight build
+        env:
+          SOURCE: ${{ github.sha }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: python3 scripts/ios_internal_relay_diagnostics.py check-visibility
+  testflight:
+    if: github.ref == 'refs/heads/main' && !inputs.check_visibility
+    runs-on: macos-26
+    timeout-minutes: 120
+    environment: apple-testflight
+    env:
+      SOURCE: 8e07bfb4eada8fd27d33c9113638420915957385
+      CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE }}
+          path: product
+          persist-credentials: false
+      - name: Verify the diagnostic source and both successful checks
+        working-directory: product
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          gh api 'repos/colehank/khor/actions/runs/46653093958' --jq '[.head_sha,.path,.conclusion]|@tsv' > "$RUNNER_TEMP/product-quality"
+          printf '%s\t.github/workflows/quality.yml\tsuccess\n' "$SOURCE" > "$RUNNER_TEMP/expected-quality"
+          cmp "$RUNNER_TEMP/expected-quality" "$RUNNER_TEMP/product-quality"
+          gh api 'repos/colehank/khor/actions/runs/46653252249' --jq '[.head_sha,.event,.path,.conclusion]|@tsv' > "$RUNNER_TEMP/ios-verification"
+          printf '%s\tpush\t.github/workflows/verify-ios-foreground-path-recovery.yml\tsuccess\n' 4eb880e7e61d3ce82995f0ad6c5b852ee210c3f0 > "$RUNNER_TEMP/expected-verification"
+          cmp "$RUNNER_TEMP/expected-verification" "$RUNNER_TEMP/ios-verification"
+          python3 scripts/release_manifest.py build-env
+          sudo xcode-select -s /Applications/Xcode_26.5.app
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: product
+          key: ios-relay-diagnostics
+          cache-targets: false
+          save-if: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+          cache: npm
+          cache-dependency-path: product/apps/gui/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify Apple recognizes the solo testing audience
+        working-directory: product
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: python3 ../scripts/ios_internal_relay_diagnostics.py check-audience
+      - name: Build the diagnostic's frontend
+        working-directory: product
+        env:
+          VITE_KHOR_DIRECTORY_TIMING: '1'
+        run: |
+          npm ci --prefix apps/gui
+          npm run build --prefix apps/gui
+          grep -rq 'directory timing' apps/gui/dist/assets
+      - name: Build and sign the diagnostic archive
+        working-directory: product
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+        run: python3 ../scripts/ios_internal_relay_diagnostics.py archive
+      - name: Upload only to internal TestFlight and confirm Apple processing
+        working-directory: product
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: python3 ../scripts/ios_internal_relay_diagnostics.py upload
