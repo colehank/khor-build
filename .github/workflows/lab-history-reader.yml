@@ -1,0 +1,56 @@
+name: Private Lab history reader build
+run-name: lab-history ${{ inputs.request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_sha:
+        type: string
+        required: true
+      request_id:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  mac-reader:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.snapshot_sha }}
+          path: snapshot
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-apple-darwin
+          components: rustfmt
+      - name: Verify source and compile the read-only helper
+        env:
+          SOURCE_SHA: ${{ inputs.snapshot_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C snapshot rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C snapshot rev-list --parents -n 1 HEAD)" = "$SOURCE_SHA"
+          test "$(git -C snapshot ls-tree --name-only HEAD)" = source
+          mkdir evidence
+          cd snapshot/source
+          rustfmt --edition 2024 apps/gui/core/src/bin/lab_history.rs
+          git diff --binary -- apps/gui/core/src/bin/lab_history.rs > ../../evidence/format.patch
+          if ! cargo build --locked -p khor-gui-core --bin lab_history --target aarch64-apple-darwin > ../../evidence/build.log 2>&1; then tail -n 80 ../../evidence/build.log; exit 1; fi
+          cp target/aarch64-apple-darwin/debug/lab_history ../../evidence/lab_history
+          file ../../evidence/lab_history | tee ../../evidence/architecture.txt
+          shasum -a 256 ../../evidence/lab_history > ../../evidence/sha256.txt
+          git -C .. show -s --format=%B HEAD > ../../evidence/source.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: lab-history-reader-macos-arm64
+          path: evidence
+          retention-days: 7
