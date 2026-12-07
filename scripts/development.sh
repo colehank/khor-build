@@ -92,9 +92,35 @@ case "$DEV_TASK" in
     python3 scripts/khor_lab/ios_probe.py "$phase" --report "$REPORT_DIR/ios"
     ;;
   fast)
-    printf 'Runner ProcessType: '
-    /usr/libexec/PlistBuddy -c 'Print :ProcessType' /Library/LaunchDaemons/com.khor.github-runner.macmini.plist
+    if [[ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]]; then
+      [[ "${GITHUB_ACTIONS:-}" = true && "${RUNNER_OS:-}" = macOS ]]
+      [[ "${HOSTED_BUILDER_ROOT:-}" = "$RUNNER_TEMP/khor-builder" ]]
+      printf '%s\n' 'Official hosted macOS runner; no private macserver launchd configuration'
+    else
+      printf 'Runner ProcessType: '
+      /usr/libexec/PlistBuddy -c 'Print :ProcessType' /Library/LaunchDaemons/com.khor.github-runner.macmini.plist
+    fi
     /usr/sbin/taskpolicy -B -t 0 -l 0 -p $$
+    python3 - <<'PYTHON'
+import json, os, pathlib, platform
+receipt = dict(runnerEnvironment=os.environ.get('RUNNER_ENVIRONMENT'),
+               runnerOS=os.environ.get('RUNNER_OS'), platform=platform.system(),
+               runId=os.environ.get('GITHUB_RUN_ID'), attempt=os.environ.get('GITHUB_RUN_ATTEMPT'),
+               process=os.getppid(), originalTaskpolicyApplied=True,
+               source=json.load(open(os.environ['SOURCE_PACKAGE'] + '/source.json')),
+               noPrivateMacserverPlistFabricated=True)
+pathlib.Path(os.environ['REPORT_DIR'], 'runner-environment.json').write_text(json.dumps(receipt, indent=2) + '\n')
+PYTHON
+    python3 "$SOURCE_PACKAGE/portable-source-state.py" "$PWD" "$SOURCE_PACKAGE/source.json" "$REPORT_DIR/fast-source-before.json" --require-unchanged
+    fast_source_exit() {
+      local original_exit=$?
+      trap - EXIT
+      if ! REQUIRE_UNCHANGED=false python3 "$SOURCE_PACKAGE/portable-source-state.py" "$PWD" "$SOURCE_PACKAGE/source.json" "$REPORT_DIR/fast-source-after.json"; then
+        if [[ "$original_exit" = 0 ]]; then original_exit=1; fi
+      fi
+      exit "$original_exit"
+    }
+    trap fast_source_exit EXIT
     if [[ ! -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]; then
       (cd apps/gui && node node_modules/playwright-core/cli.js install chrome)
     fi
