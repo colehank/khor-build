@@ -58,6 +58,7 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           set -euo pipefail
+          cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib configuration:: -- --nocapture 2>&1 | tee evidence/configuration-unit.log
           cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib session_read:: -- --nocapture 2>&1 | tee evidence/read-unit.log
           cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_read -- --nocapture 2>&1 | tee evidence/read-wire.log
           cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_catalog -- --nocapture 2>&1 | tee evidence/catalog-wire.log
