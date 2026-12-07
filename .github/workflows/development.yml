@@ -739,7 +739,7 @@ jobs:
           compression-level: 0
 
   retire-snapshot:
-    needs: [prepare, development, windows-frontend, windows-native-owner, windows-package-installed, windows-installed, windows-frozen-owner]
+    needs: [prepare, development, windows-frontend, windows-native-owner, windows-package-installed, windows-installed, windows-frozen-owner, macos-script-controls]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
