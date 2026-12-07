@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, macos-script-controls, mobile-sdk]
+        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, macos-script-controls, mobile-sdk, list-scroll-diagnostic]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -79,6 +79,16 @@ jobs:
           python3 - <<'PYTHON'
           import ast, pathlib
           ast.parse(pathlib.Path('control/scripts/mobile-sdk.py').read_text())
+          PYTHON
+      - name: Validate the isolated list scroll diagnostic controls
+        if: inputs.task == 'list-scroll-diagnostic'
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -shellcheck= -pyflakes= control/.github/workflows/development.yml
+          python3 - <<'PYTHON'
+          import ast, pathlib
+          ast.parse(pathlib.Path('control/scripts/list-scroll-diagnostic.py').read_text())
           PYTHON
       - name: Prepare source and trusted control scripts
         env:
@@ -201,7 +211,7 @@ jobs:
     if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check' && inputs.task != 'portable' && inputs.task != 'macos-script-controls'
     needs: prepare
     concurrency:
-      group: ${{ inputs.task == 'mobile-sdk' && 'runtime-architecture-hosted-mobile-sdk' || 'runtime-architecture-hosted-native' }}
+      group: ${{ inputs.task == 'list-scroll-diagnostic' && 'runtime-architecture-hosted-list-scroll-diagnostic' || inputs.task == 'mobile-sdk' && 'runtime-architecture-hosted-mobile-sdk' || 'runtime-architecture-hosted-native' }}
       cancel-in-progress: false
     permissions: {}
     runs-on: macos-26-intel
@@ -272,7 +282,7 @@ jobs:
               path.write_text(text)
           PYTHON
           df -h "$RUNNER_TEMP"
-          if [[ "$DEV_TASK" = fast || "$DEV_TASK" = mobile-sdk ]]; then
+          if [[ "$DEV_TASK" = fast || "$DEV_TASK" = mobile-sdk || "$DEV_TASK" = list-scroll-diagnostic ]]; then
             mkdir -p "$builder_root/home" "$builder_root/run" "$builder_root/tmp"
             chmod 700 "$builder_root/home" "$builder_root/run" "$builder_root/tmp"
             env HOME="$builder_root/home" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" XDG_RUNTIME_DIR="$builder_root/run" TMPDIR="$builder_root/tmp" /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
