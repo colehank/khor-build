@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check]
+        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -75,28 +75,31 @@ jobs:
           SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
         run: python3 control/scripts/prepare-development.py source "$RUNNER_TEMP/source-package"
       - name: Prepare the portable check checkout
-        if: inputs.task == 'fast'
+        if: inputs.task == 'fast' || inputs.task == 'portable'
         run: |
           git clone --no-hardlinks "$RUNNER_TEMP/source-package/source.git" "$RUNNER_TEMP/portable-source"
           mkdir -p "$RUNNER_TEMP/portable-evidence"
           cp "$RUNNER_TEMP/source-package/source.json" "$RUNNER_TEMP/portable-evidence/source.json"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        if: inputs.task == 'fast'
+        if: inputs.task == 'fast' || inputs.task == 'portable'
         with:
           node-version: 22.19.0
       - uses: dtolnay/rust-toolchain@1.95.0
-        if: inputs.task == 'fast'
+        if: inputs.task == 'fast' || inputs.task == 'portable'
         with:
           components: rustfmt
+      - name: Record portable tracked inputs before checks
+        if: inputs.task == 'portable'
+        run: python3 control/scripts/portable-source-state.py "$RUNNER_TEMP/portable-source" "$RUNNER_TEMP/source-package/source.json" "$RUNNER_TEMP/portable-evidence/source-before.json" --require-unchanged
       - name: Check portable Rust formatting on the hosted lint machine
         id: rust-format
-        if: inputs.task == 'fast'
+        if: inputs.task == 'fast' || inputs.task == 'portable'
         working-directory: ${{ runner.temp }}/portable-source
         run: |
           set -euo pipefail
           python3 scripts/check-rust-format.py --check 2>&1 | tee "$RUNNER_TEMP/portable-evidence/format.log"
       - name: Validate source workflows before using the Mac worker
-        if: inputs.task == 'fast'
+        if: inputs.task == 'fast' || inputs.task == 'portable'
         working-directory: ${{ runner.temp }}/portable-source
         run: |
           set -euo pipefail
@@ -106,20 +109,25 @@ jobs:
           tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
           "$(go env GOPATH)/bin/actionlint" -shellcheck "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" 2>&1 | tee "$RUNNER_TEMP/portable-evidence/workflows.log"
       - name: Attach the formatter patch for a source-only checkout
-        if: always() && inputs.task == 'fast' && steps.rust-format.outcome == 'failure'
+        if: always() && (inputs.task == 'fast' || inputs.task == 'portable') && steps.rust-format.outcome == 'failure'
         working-directory: ${{ runner.temp }}/portable-source
         run: |
           python3 scripts/check-rust-format.py --write
           git diff --binary > "$RUNNER_TEMP/portable-evidence/format.patch"
       - name: Run the portable script suite in its canonical CI environment
-        if: inputs.task == 'fast'
+        if: inputs.task == 'fast' || inputs.task == 'portable'
         working-directory: ${{ runner.temp }}/portable-source
         run: |
           set -euo pipefail
           python3 scripts/sync-install-components.py
           python3 -m unittest discover -s scripts/tests -p 'test_*.py' --verbose --failfast 2>&1 | tee "$RUNNER_TEMP/portable-evidence/scripts.log"
+      - name: Record portable tracked inputs after checks
+        if: always() && inputs.task == 'portable'
+        env:
+          REQUIRE_UNCHANGED: ${{ job.status == 'success' }}
+        run: python3 control/scripts/portable-source-state.py "$RUNNER_TEMP/portable-source" "$RUNNER_TEMP/source-package/source.json" "$RUNNER_TEMP/portable-evidence/source-after.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always() && inputs.task == 'fast'
+        if: always() && (inputs.task == 'fast' || inputs.task == 'portable')
         with:
           name: dev-portable-evidence
           path: ${{ runner.temp }}/portable-evidence
@@ -133,7 +141,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check'
+    if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check' && inputs.task != 'portable'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
