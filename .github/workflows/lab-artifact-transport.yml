@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY'
           import json,hashlib,pathlib
           r=json.loads(pathlib.Path('receipt.json').read_text())
-          assert r['name']=='lab-history-reader-macos-arm64'
+          assert r['name'] in {'lab-history-reader-macos-arm64','agent-integration-evidence','agent-backend-evidence'}
           expected=r['digest'].removeprefix('sha256:')
           actual=hashlib.file_digest(pathlib.Path('worker.zip').open('rb'),'sha256').hexdigest()
           assert actual==expected,(actual,expected)
