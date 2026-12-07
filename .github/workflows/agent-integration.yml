@@ -101,6 +101,8 @@ jobs:
           tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
           cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
           cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
+          cargo test -p khor-node --lib session_content::configuration:: -- --test-threads=1 2>&1 | tee ../../evidence/node-configuration.log
+          cargo test -p khor-acp --test configuration -- --test-threads=1 2>&1 | tee ../../evidence/acp-configuration.log
           cargo test -p khor-node --lib agent_fleet:: -- --test-threads=1 2>&1 | tee ../../evidence/node-fleet.log
           cargo test -p khor-node --lib session_content::turn_directory::activity:: -- --test-threads=1 2>&1 | tee ../../evidence/node-tool-facts.log
           cargo test -p khor-gui-core --lib agents:: -- --test-threads=1 2>&1 | tee ../../evidence/core-agents.log
