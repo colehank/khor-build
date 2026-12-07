@@ -23,8 +23,8 @@ report.mkdir(parents=True, exist_ok=True)
 environment = dict(os.environ, KHOR_LAB_CACHE_ROOT=str(builder / "ios-lab-cache"))
 
 
-def output(*args):
-    return subprocess.check_output(args, text=True, timeout=90).strip()
+def output(*args, timeout=90):
+    return subprocess.check_output(args, text=True, timeout=timeout).strip()
 
 
 def state(name, require=False):
@@ -82,7 +82,7 @@ before = state("mobile-runtime-source-before.json", require=True)
 exit_code = 0
 try:
     for kind in ("runtimes", "devices", "devicetypes"):
-        raw = output("xcrun", "simctl", "list", kind, "--json")
+        raw = output("xcrun", "simctl", "list", kind, "--json", timeout=120)
         (report / ("simulator-" + kind + "-before.json")).write_text(raw + "\n")
     runtimes = json.loads((report / "simulator-runtimes-before.json").read_text())["runtimes"]
     assert any(row.get("isAvailable") and ".iOS-" in row["identifier"] for row in runtimes), "No available iOS simulator runtime"
@@ -115,7 +115,7 @@ finally:
         (report / "declared-lab-world.patch").write_bytes(patch)
         results["source-after"] = dict(changed=changed, onlyOriginalLabFixtureMayChange=True)
         for kind in ("devices", "runtimes"):
-            (report / ("simulator-" + kind + "-after.json")).write_text(output("xcrun", "simctl", "list", kind, "--json") + "\n")
+            (report / ("simulator-" + kind + "-after.json")).write_text(output("xcrun", "simctl", "list", kind, "--json", timeout=120) + "\n")
         for receipt_path in (builder / "ios-lab-cache").glob("**/.lab-source.json"):
             native = receipt_path.parent
             destination = report / "native-source" / native.name
