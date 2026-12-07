@@ -105,6 +105,8 @@ case "$DEV_TASK" in
 import json, os, pathlib, platform
 receipt = dict(runnerEnvironment=os.environ.get('RUNNER_ENVIRONMENT'),
                runnerOS=os.environ.get('RUNNER_OS'), platform=platform.system(),
+               runnerArch=os.environ.get('RUNNER_ARCH'), platformMachine=platform.machine(),
+               nativeTarget=os.environ.get('HOSTED_NATIVE_TARGET'),
                runId=os.environ.get('GITHUB_RUN_ID'), attempt=os.environ.get('GITHUB_RUN_ATTEMPT'),
                process=os.getppid(), originalTaskpolicyApplied=True,
                source=json.load(open(os.environ['SOURCE_PACKAGE'] + '/source.json')),

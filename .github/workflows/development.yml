@@ -194,7 +194,7 @@ jobs:
       group: runtime-architecture-hosted-native
       cancel-in-progress: false
     permissions: {}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 240
     env:
       CARGO_BUILD_JOBS: '1'
