@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, macos-script-controls]
+        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, macos-script-controls, terminal-select-diagnostic]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation

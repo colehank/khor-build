@@ -81,6 +81,10 @@ install_dependencies() {
 install_dependencies agent
 install_dependencies gui
 case "$DEV_TASK" in
+  terminal-select-diagnostic)
+    /usr/sbin/taskpolicy -B -t 0 -l 0 -p $$
+    python3 "$SOURCE_PACKAGE/runtime-select-diagnostic.py" "$PWD" "$REPORT_DIR"
+    ;;
   ios-lab-prepare|ios-lab|ios-keyboard)
     /usr/sbin/taskpolicy -B -t 0 -l 0 -p $$
     if ! command -v pod >/dev/null; then
