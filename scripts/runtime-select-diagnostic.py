@@ -102,6 +102,12 @@ for anchor, addition in reversed(insertions):
     assert restored.count(addition + anchor) == 1
     restored = restored.replace(addition + anchor, anchor)
 assert restored == original
+synchronized = original.replace('page.waitForTimeout(', 'browserWait(')
+anchor = 'const page = await context.newPage();'
+wait = '\nconst browserWait = (ms) => page.evaluate((delay) => new Promise((done) => window.setTimeout(done, delay)), ms);'
+assert synchronized.count(anchor) == 1 and original.count('page.waitForTimeout(') > 0
+synchronized = synchronized.replace(anchor, anchor + wait)
+assert synchronized.replace(anchor + wait, anchor).replace('browserWait(', 'page.waitForTimeout(') == original
 
 def source_state(name):
     subprocess.run([sys.executable, str(package / "portable-source-state.py"), str(source),
@@ -111,9 +117,10 @@ results = {}
 source_state("diagnostic-source-before.json")
 try:
     for label, command in [("original", ["npm", "run", "select"]),
-                           ("traced", ["node", "scripts/.runtime-select-diagnostic.mjs"])]:
-        if label == "traced":
-            temporary.write_text(instrumented)
+                           ("traced", ["node", "scripts/.runtime-select-diagnostic.mjs"]),
+                           ("synchronized", ["node", "scripts/.runtime-select-diagnostic.mjs"])]:
+        if label != "original":
+            temporary.write_text(instrumented if label == "traced" else synchronized)
         started = time.monotonic()
         with (report / ("select-" + label + ".log")).open("wb") as log:
             try:
