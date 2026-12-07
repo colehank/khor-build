@@ -31,9 +31,11 @@ jobs:
           test "$(git -C snapshot ls-tree --name-only HEAD)" = source
           mkdir checks evidence
           cp -R snapshot/source/crates/acp checks/acp
+          mkdir checks/vendor
+          cp -R snapshot/source/vendor/agent-client-protocol checks/vendor/agent-client-protocol
           python3 - <<'PYCODE'
           import pathlib
-          pathlib.Path('checks/Cargo.toml').write_text('[workspace]\nmembers=["acp"]\nresolver="2"\n[workspace.dependencies]\nserde={version="1",features=["derive"]}\nserde_json={version="1",features=["preserve_order"]}\nregex="1"\ntokio={version="1",features=["rt-multi-thread","macros","time","net","io-util","sync"]}\n')
+          pathlib.Path('checks/Cargo.toml').write_text('[workspace]\nmembers=["acp"]\nresolver="2"\n[patch.crates-io]\nagent-client-protocol={path="vendor/agent-client-protocol"}\n[workspace.dependencies]\nserde={version="1",features=["derive"]}\nserde_json={version="1",features=["preserve_order"]}\nregex="1"\ntokio={version="1",features=["rt-multi-thread","macros","time","net","io-util","sync"]}\n')
           PYCODE
           git -C snapshot show -s --format=%B HEAD > evidence/source.txt
       - uses: dtolnay/rust-toolchain@1.95.0
