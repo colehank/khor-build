@@ -1,0 +1,9 @@
+/* One stationary frame for terminal, content, new-tab and conversation bars.
+   The active identity can travel inside it; individual seats never grow it. */
+.deck-row{display:flex;align-items:center;gap:var(--gap-in);padding:var(--gap-in) var(--gap-row);flex:none;min-width:0}
+.deck-row[data-deck-safe]{padding-bottom:calc(var(--dock-safe-bottom) + var(--gap-in))}
+.deck-pill-row{font-size:var(--text-body);height:var(--glass-btn);display:flex;align-items:center;gap:var(--gap-in);min-width:0;flex:1;border-radius:var(--radius-full);padding-inline:var(--glass-pad)}
+.deck-pill-row[data-deck-pill-row]{flex:none}
+/* A placeholder is a quiet glyph inside the shared pill, not a second disc. */
+[data-pill-face] [data-side-mark=new-tab]{background:transparent;color:var(--muted-foreground)}
+[data-pill-face] [data-side-mark=new-tab]>svg{height:var(--ctl-glyph);width:var(--ctl-glyph)}
