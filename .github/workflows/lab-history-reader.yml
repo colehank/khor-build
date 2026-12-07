@@ -41,9 +41,11 @@ jobs:
           test "$(git -C snapshot ls-tree --name-only HEAD)" = source
           mkdir evidence
           cd snapshot/source
-          rustfmt --edition 2024 apps/gui/core/src/bin/lab_history.rs crates/node/src/adaptor/claude.rs
-          git diff --binary -- apps/gui/core/src/bin/lab_history.rs crates/node/src/adaptor/claude.rs > ../../evidence/format.patch
+          python3 scripts/check-rust-format.py --write > ../../evidence/format.log 2>&1
+          git diff --binary > ../../evidence/format.patch
           if ! cargo test --locked -p khor-node --lib --target aarch64-apple-darwin adaptor::claude::tests::native_ -- --test-threads=1 > ../../evidence/native-media-tests.log 2>&1; then tail -n 60 ../../evidence/native-media-tests.log; exit 1; fi
+          if ! cargo test --locked -p khor-node --lib --target aarch64-apple-darwin cagent_exec_title:: -- --test-threads=1 > ../../evidence/exec-title-tests.log 2>&1; then tail -n 60 ../../evidence/exec-title-tests.log; exit 1; fi
+          if ! cargo test --locked -p khor-node --lib --target aarch64-apple-darwin native_exec_envelopes -- --test-threads=1 > ../../evidence/exec-title-wire.log 2>&1; then tail -n 60 ../../evidence/exec-title-wire.log; exit 1; fi
           if ! cargo build --locked -p khor-gui-core --bin lab_history --target aarch64-apple-darwin > ../../evidence/build.log 2>&1; then tail -n 80 ../../evidence/build.log; exit 1; fi
           cp target/aarch64-apple-darwin/debug/lab_history ../../evidence/lab_history
           file ../../evidence/lab_history | tee ../../evidence/architecture.txt
