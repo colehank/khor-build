@@ -21,11 +21,12 @@ assert Path(os.environ["TMPDIR"]).resolve() == builder / "tmp"
 assert "RUST_MIN_STACK" not in os.environ and "TOKIO_WORKER_THREADS" not in os.environ
 report.mkdir(parents=True, exist_ok=True)
 environment = dict(os.environ, KHOR_LAB_CACHE_ROOT=str(builder / "ios-lab-cache"),
-                   HOMEBREW_MAKE_JOBS="1", HOMEBREW_NO_AUTO_UPDATE="1")
+                   HOMEBREW_MAKE_JOBS="1", HOMEBREW_NO_AUTO_UPDATE="1",
+                   PATH=str(builder / "ios-tools/xcodegen/bin") + os.pathsep + os.environ["PATH"])
 
 
 def output(*args, timeout=90):
-    return subprocess.check_output(args, text=True, timeout=timeout).strip()
+    return subprocess.check_output(args, text=True, timeout=timeout, env=environment).strip()
 
 
 def state(name, require=False):
@@ -90,12 +91,12 @@ try:
     target = {"x86_64": "x86_64-apple-ios", "arm64": "aarch64-apple-ios-sim"}[platform.machine()]
     run("simulator-target-install", ["rustup", "target", "add", target], 900)
     for tool, formula in (("xcodegen", "xcodegen"), ("pod", "cocoapods")):
-        if not shutil.which(tool):
-            command = ["brew", "install"]
-            if tool == "xcodegen":
-                command.append("--build-from-source")
-            run("install-" + tool, [*command, formula], 900)
-        assert shutil.which(tool), "Missing iOS development prerequisite: " + tool
+        if tool == "xcodegen":
+            run("install-xcodegen", [sys.executable, str(package / "install-xcodegen.py"),
+                                    str(builder / "ios-tools"), str(report / "upstream-xcodegen.json")], 900)
+        elif not shutil.which(tool, path=environment["PATH"]):
+            run("install-" + tool, ["brew", "install", formula], 900)
+        assert shutil.which(tool, path=environment["PATH"]), "Missing iOS development prerequisite: " + tool
     (report / "mobile-runtime-tools.json").write_text(json.dumps({
         "xcodegen": output("xcodegen", "--version"), "cocoapods": output("pod", "--version"),
         "homebrewMakeJobs": environment["HOMEBREW_MAKE_JOBS"]}, indent=2) + "\n")

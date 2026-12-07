@@ -80,6 +80,7 @@ jobs:
           import ast, pathlib
           ast.parse(pathlib.Path('control/scripts/mobile-sdk.py').read_text())
           ast.parse(pathlib.Path('control/scripts/mobile-runtime.py').read_text())
+          ast.parse(pathlib.Path('control/scripts/install-xcodegen.py').read_text())
           PYTHON
       - name: Prepare source and trusted control scripts
         env:
