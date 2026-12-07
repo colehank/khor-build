@@ -85,12 +85,15 @@ jobs:
           cd snapshot/source
           cargo update --workspace 2>&1 | tee ../../evidence/resolve.log
           git diff --binary -- Cargo.lock > ../../evidence/resolve.patch
-          cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
-          cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
-          cargo test -p khor-gui-core --lib agents:: -- --test-threads=1 2>&1 | tee ../../evidence/core-agents.log
           cargo run -q -p khor-gui-core --bin gen_bindings 2>&1 | tee ../../evidence/bindings.log
           cargo run -q -p khor-catalog --bin gen_ts > apps/gui/src/gen/catalog.ts
           tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
+          cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
+          cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
+          cargo test -p khor-node --lib agent_fleet:: -- --test-threads=1 2>&1 | tee ../../evidence/node-fleet.log
+          cargo test -p khor-node --lib session_content::turn_directory::activity:: -- --test-threads=1 2>&1 | tee ../../evidence/node-tool-facts.log
+          cargo test -p khor-gui-core --lib agents:: -- --test-threads=1 2>&1 | tee ../../evidence/core-agents.log
+          cargo test -p khor-gui-core --test command_tables 2>&1 | tee ../../evidence/core-command-tables.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
