@@ -130,7 +130,12 @@ PYTHON
     python3 scripts/local_checks.py gui
     export KHOR_TEST_CHROME=1
     (cd apps/gui && node node_modules/playwright-core/cli.js install webkit)
-    QUALITY_ENGINES=chrome,webkit npm run list-scroll-ui --prefix apps/gui
+    list_scroll_exit=0
+    QUALITY_ENGINES=chrome,webkit npm run list-scroll-ui --prefix apps/gui || list_scroll_exit=$?
+    if [[ -d "$RUNNER_TEMP/khor-list-scroll-evidence" ]]; then
+      cp -R "$RUNNER_TEMP/khor-list-scroll-evidence" "$REPORT_DIR/list-scroll-ui"
+    fi
+    if [[ "$list_scroll_exit" != 0 ]]; then exit "$list_scroll_exit"; fi
     npm run khor-conversations-ui --prefix apps/gui
     mkdir -p "$REPORT_DIR/appearance"
     APPEARANCE_HEADLESS=1 APPEARANCE_SHOT="$REPORT_DIR/appearance/desktop.png" npm run appearance --prefix apps/gui 2>&1 | tee "$REPORT_DIR/appearance.log"
