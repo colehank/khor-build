@@ -133,7 +133,7 @@ PYTHON
     APPEARANCE_HEADLESS=1 APPEARANCE_SHOT="$REPORT_DIR/appearance/desktop.png" npm run appearance --prefix apps/gui 2>&1 | tee "$REPORT_DIR/appearance.log"
     python3 scripts/local_checks.py agent
     file_failed=0
-    for file_gate in file-handoff quicklook; do
+    for file_gate in file-handoff file-office-ui; do
       export FILE_HANDOFF_OUT="$REPORT_DIR/$file_gate"
       if ! npm run "$file_gate" --prefix apps/gui; then file_failed=1; fi
     done
