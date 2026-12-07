@@ -1,0 +1,63 @@
+name: Agent integration checks
+run-name: agent-integration ${{ inputs.request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_sha:
+        required: true
+        type: string
+      request_id:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  acp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.snapshot_sha }}
+          path: snapshot
+          persist-credentials: false
+      - name: Verify source envelope and isolate the protocol crate
+        env:
+          SOURCE_SHA: ${{ inputs.snapshot_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C snapshot rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C snapshot rev-list --parents -n 1 HEAD)" = "$SOURCE_SHA"
+          test "$(git -C snapshot ls-tree --name-only HEAD)" = source
+          mkdir checks evidence
+          cp -R snapshot/source/crates/acp checks/acp
+          python3 - <<'PYCODE'
+          import pathlib
+          pathlib.Path('checks/Cargo.toml').write_text('[workspace]\nmembers=["acp"]\nresolver="2"\n[workspace.dependencies]\nserde={version="1",features=["derive"]}\nserde_json={version="1",features=["preserve_order"]}\nregex="1"\ntokio={version="1",features=["rt-multi-thread","macros","time","net","io-util","sync"]}\n')
+          PYCODE
+          git -C snapshot show -s --format=%B HEAD > evidence/source.txt
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: rustfmt
+      - name: Verify read-only protocol and real stdio fixtures
+        env:
+          CARGO_BUILD_JOBS: '2'
+          CARGO_INCREMENTAL: '0'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          set -euo pipefail
+          cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib session_read:: -- --nocapture 2>&1 | tee evidence/read-unit.log
+          cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_read -- --nocapture 2>&1 | tee evidence/read-wire.log
+          cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_catalog -- --nocapture 2>&1 | tee evidence/catalog-wire.log
+      - name: Format submitted Rust sources
+        if: always()
+        run: |
+          cd snapshot/source
+          python3 scripts/check-rust-format.py --write > ../../evidence/format.log 2>&1
+          git -C .. diff --binary > ../../evidence/format.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: agent-integration-evidence
+          path: evidence
+          retention-days: 7
