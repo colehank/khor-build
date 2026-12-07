@@ -9,6 +9,11 @@ on:
       request_id:
         required: true
         type: string
+      backend:
+        description: Run shared backend compilation (disable only when unchanged backend evidence already exists)
+        required: true
+        default: true
+        type: boolean
 permissions:
   contents: read
 jobs:
@@ -41,6 +46,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt
+      - name: Verify native and browser command registration
+        run: |
+          CARGO_MANIFEST_DIR="$PWD/snapshot/source/apps/gui/core" rustc --edition=2024 --test snapshot/source/apps/gui/core/tests/command_tables.rs -o evidence/command_tables
+          evidence/command_tables 2>&1 | tee evidence/command-tables.log
       - name: Verify read-only protocol and real stdio fixtures
         env:
           CARGO_BUILD_JOBS: '2'
@@ -64,6 +73,7 @@ jobs:
           path: evidence
           retention-days: 7
   backend:
+    if: ${{ inputs.backend }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
