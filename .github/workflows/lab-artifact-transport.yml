@@ -1,0 +1,47 @@
+name: Lab artifact transport
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        required: true
+        type: string
+      request_id:
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT_ID: ${{ inputs.artifact_id }}
+      REQUEST_ID: ${{ inputs.request_id }}
+    steps:
+      - name: Transfer the verified compiled helper through an isolated artifact branch
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$REQUEST_ID" =~ ^[a-f0-9]{32}$ ]]
+          mkdir transfer
+          cd transfer
+          gh api "repos/colehank/khor-build/actions/artifacts/$ARTIFACT_ID" > receipt.json
+          gh api "repos/colehank/khor-build/actions/artifacts/$ARTIFACT_ID/zip" > worker.zip
+          python3 - <<'PY'
+          import json,hashlib,pathlib
+          r=json.loads(pathlib.Path('receipt.json').read_text())
+          assert r['name']=='lab-history-reader-macos-arm64'
+          expected=r['digest'].removeprefix('sha256:')
+          actual=hashlib.file_digest(pathlib.Path('worker.zip').open('rb'),'sha256').hexdigest()
+          assert actual==expected,(actual,expected)
+          print('Verified artifact archive',actual)
+          PY
+          gh auth setup-git
+          git init -q
+          git config user.name 'Khor artifact transport'
+          git config user.email 'artifact@localhost'
+          git add receipt.json worker.zip
+          git commit -q -m 'Temporary verified Lab history reader artifact'
+          git push https://github.com/colehank/khor-build.git "HEAD:refs/heads/dev-artifacts/lab-history-$REQUEST_ID"
