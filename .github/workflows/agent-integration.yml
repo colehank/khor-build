@@ -63,3 +63,37 @@ jobs:
           name: agent-integration-evidence
           path: evidence
           retention-days: 7
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.snapshot_sha }}
+          path: snapshot
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Resolve exact source dependencies and verify the shared backend
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          cd snapshot/source
+          cargo update --workspace 2>&1 | tee ../../evidence/resolve.log
+          git diff --binary -- Cargo.lock > ../../evidence/resolve.patch
+          cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
+          cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
+          cargo test -p khor-gui-core --lib agents:: -- --test-threads=1 2>&1 | tee ../../evidence/core-agents.log
+          cargo run -q -p khor-gui-core --bin gen_bindings 2>&1 | tee ../../evidence/bindings.log
+          cargo run -q -p khor-catalog --bin gen_ts > apps/gui/src/gen/catalog.ts
+          tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: agent-backend-evidence
+          path: evidence
+          retention-days: 7
