@@ -81,6 +81,11 @@ install_dependencies() {
 install_dependencies agent
 install_dependencies gui
 case "$DEV_TASK" in
+  mobile-runtime)
+    /usr/sbin/taskpolicy -B -t 0 -l 0 -p $$
+    unset RUST_MIN_STACK TOKIO_WORKER_THREADS
+    python3 "$SOURCE_PACKAGE/mobile-runtime.py" "$PWD" "$REPORT_DIR"
+    ;;
   mobile-sdk)
     /usr/sbin/taskpolicy -B -t 0 -l 0 -p $$
     unset RUST_MIN_STACK TOKIO_WORKER_THREADS
