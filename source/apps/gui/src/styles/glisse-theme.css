@@ -1,0 +1,189 @@
+/* Public Glisse contract. The SDK owns component surfaces, state and
+   springs; Khor supplies its balanced tint, brand and content ink. */
+:root {
+  --lg-glass: var(--glass-control-medium-fill);
+  --lg-blur: var(--glass-control-medium-blur);
+  --lg-rim-shine: var(--glass-rim-shine);
+  --lg-foreground: var(--foreground);
+  --lg-fill: var(--brand-strong);
+  --lg-on: var(--brand-strong);
+  --lg-destructive: var(--glass-control-destructive);
+  --lg-ring: var(--ring);
+  --lg-press-stretch: normal;
+  --lg-control-pad: calc(var(--gap-row) + var(--gap-xxs) / 2);
+}
+
+/* Khor owns layout geometry. This bounded adapter preserves its existing
+   control/target scale while Glisse owns standalone material and springs.
+   Content actions and shared-group children don't register optical lenses. */
+.lg-glass.absolute{position:absolute}
+.lg-glass.fixed{position:fixed}
+.lg-glass.sticky{position:sticky}
+/* ScrollArea forwards the backdrop marker to its inner reading viewport.
+   The DOM renderer needs that viewport's actual base, not a transparent copy
+   of content composited over the ancestor's base a second time. */
+.lg-scroll-view[data-glisse-backdrop]{background-color:var(--background)}
+/* The SDK sidebar supplies one continuous material for its header and
+   lists. Nested readers must not paint an opaque rectangle over it. */
+[data-app-sidebar] .lg-scroll-view[data-glisse-backdrop]{background-color:transparent}
+[data-khor-glisse="files-scroll"][data-drop-target="true"]{background-color:var(--fill)}
+[data-control-icon]{display:inline-grid;place-items:center;flex:none;width:var(--icon-mark);height:var(--icon-mark)}
+[data-control-icon]>svg{display:block;width:100%;height:100%}
+.khor-button{position:relative;transition:background-color var(--dur-120) var(--ease-out),color var(--dur-120) var(--ease-out)}
+.khor-button:active:not(:disabled){background-color:var(--fill-strong)}
+.khor-button:disabled{color:var(--tertiary)}
+.khor-button[aria-pressed=true]{color:var(--foreground);background-color:var(--fill-strong)}
+.lg-button[data-khor-button]{--lg-control-size:var(--ctl-md);--lg-control-font:var(--text-body);font-weight:var(--font-weight-body)}
+.lg-button[data-khor-button][data-control-size=sm]{--lg-control-size:var(--ctl-sm);--lg-control-font:var(--text-callout)}
+.lg-button[data-khor-button][data-control-size=lg]{--lg-control-size:var(--ctl-lg)}
+.lg-button[data-khor-button][data-variant=filled]{color:var(--on-brand)}
+.lg-button[data-glass-circle]{--lg-control-size:var(--glass-btn);--lg-field-glass:var(--glass-control-medium-fill);--lg-blur:var(--glass-control-medium-blur);height:var(--glass-btn);width:var(--glass-btn);padding:0;flex:none}
+.lg-button[data-glass-circle][data-size-context=head]{height:var(--head-ctl);width:var(--head-ctl)}
+/* A fullscreen image task has a clear card, so these controls stand over the
+   image itself. Glisse's generic glass-in-glass treatment would remove frost
+   merely because that native modal card still owns an SDK glass class. */
+[data-image-floating-controls]{--lg-glass:var(--glass-control-medium-fill);--lg-within:var(--glass-control-medium-fill);--lg-blur:var(--glass-control-medium-blur)}
+/* Leave reduced transparency / contrast presentation to the SDK. */
+@media not (prefers-reduced-transparency:reduce){
+ @media not (prefers-contrast:more){
+  :is([data-image-floating-controls].lg-glass,[data-image-floating-controls] [data-glass-capsule].lg-glass,[data-image-floating-controls] [data-glass-circle].lg-glass)[data-within]{-webkit-backdrop-filter:blur(var(--glass-control-medium-blur));backdrop-filter:blur(var(--glass-control-medium-blur))}
+ }
+}
+.lg-button[data-khor-button],.lg-button[data-glass-circle],.khor-glisse-menu>.lg-button,[data-landing-strip] .lg-tab,[data-float-nav] .lg-tab{cursor:default}
+[data-glass-circle]>[data-control-icon]{width:var(--ctl-glyph);height:var(--ctl-glyph)}
+.khor-glass-item{height:var(--glass-item-h);width:var(--glass-item-w);padding:0;color:var(--foreground)}
+.khor-glass-item>svg{width:var(--ctl-glyph);height:var(--ctl-glyph)}
+.khor-glass-item:is([data-on=true],[data-state=open]){color:var(--rail-on-ink);background:var(--fill-strong)}
+[data-glass-capsule][data-size-context=head]>.khor-glass-item{height:var(--head-item-h);width:var(--head-item-w)}
+/* A SDK menu inside a group is a thin action on the existing surface. */
+.khor-glisse-menu>.lg-button{--lg-control-size:var(--glass-btn);--lg-field-glass:var(--glass-control-medium-fill)}
+[data-sdk-menu-anchor]{z-index:50;pointer-events:none}
+[data-sdk-menu-anchor]>.lg-button{width:100%;height:100%;padding:0;visibility:hidden;pointer-events:none}
+[data-sdk-menu-anchor]>.lg-menu-card{pointer-events:auto}
+[data-menu-check]{display:grid;place-items:center;width:var(--icon-mark);height:var(--icon-mark);margin-inline-start:auto;flex:none}
+[data-menu-check]>svg,[data-menu-next]{width:var(--icon-mark);height:var(--icon-mark);flex:none}
+[data-menu-next]>svg{display:block;width:100%;height:100%}
+[data-menu-next]{margin-inline-start:auto}
+.composer-lab-choice [data-menu-check]{position:absolute;inset-inline-end:var(--gap-row);top:50%;transform:translateY(-50%)}
+.khor-glisse-menu>.lg-button>svg{height:var(--ctl-glyph);width:var(--ctl-glyph)}
+[data-glass-capsule]>.lg-menu{flex:none}
+[data-glass-capsule]>.lg-menu>.lg-button{--lg-control-size:var(--glass-item-h);height:var(--glass-item-h);width:var(--glass-item-w);padding:0;background:transparent;box-shadow:none}
+[data-glass-capsule]>.lg-menu>.lg-button>svg{height:var(--ctl-glyph);width:var(--ctl-glyph)}
+[data-glass-capsule]>.lg-menu>.lg-button:hover{background:var(--fill)}
+/* One source-relative menu language across SDK actions and rich choices.
+   The original controllers retain focus, dismissal and collision semantics. */
+.anchored-menu{width:max(var(--menu-width),var(--menu-source-width,var(--menu-width)));min-height:var(--menu-source-height,var(--glass-btn));max-width:var(--menu-available-width,calc(100vw - 2 * var(--menu-edge)));transform-origin:var(--radix-dropdown-menu-content-transform-origin)}
+[data-menu-source-open]{opacity:0}
+[data-menu-expanded]{visibility:hidden}
+[data-menu-expanded] .lg-menu-card:is([data-phase=open],[data-phase=leaving]){visibility:visible}
+/* A backdrop-filter creates a stacking context. Lift the active local group
+   with its SDK menu so later toolbar glass cannot cover the menu's rows. */
+[data-menu-expanded],.khor-glisse-menu:not([data-menu-retired]):has(>.lg-menu-card:is([data-phase=open],[data-phase=leaving])),.lg-glass:has(>.khor-glisse-menu:not([data-menu-retired])>.lg-menu-card:is([data-phase=open],[data-phase=leaving])){z-index:50}
+[data-band]:has(.khor-glisse-menu:not([data-menu-retired])>.lg-menu-card:is([data-phase=open],[data-phase=leaving])){z-index:50}
+[data-menu-page-away]{visibility:hidden;pointer-events:none}
+.anchored-menu[data-state=open]{animation:anchored-menu-enter var(--dur-180) var(--ease-out)}
+.khor-glisse-menu>.lg-menu-card{left:var(--menu-sdk-inline,auto);right:auto;top:var(--menu-sdk-down,0);bottom:auto;width:max(var(--menu-width),var(--menu-source-width,var(--menu-width)));min-height:var(--menu-source-height,var(--glass-btn));max-width:min(var(--menu-available-width,calc(100vw - 2 * var(--menu-edge))),var(--menu-inline-room,100vw))}
+.khor-glisse-menu[data-menu-side=top]>.lg-menu-card{top:auto;bottom:var(--menu-sdk-up,0)}
+.khor-glisse-menu>.lg-menu-card>.lg-menu-content{max-height:var(--menu-available-height,60dvh);overflow-y:auto;overscroll-behavior:contain}
+/* Menus use the existing denser semantic tint: content underneath must not be
+   confused with a menu label. Floating control glass keeps its balanced tint. */
+[data-menu-frame].lg-glass,.khor-glisse-menu>.lg-menu-card>.lg-menu-surface,.lg-context-menu-card>.lg-menu-surface{--lg-glass:var(--glass-menu)}
+/* The SDK action menu and rich picker use the same menu scale, surface and
+   highlight plate. Row geometry is committed before the SDK measures it. */
+.khor-glisse-menu>.lg-menu-card,.lg-context-menu-card{font-family:var(--font-sans);font-size:var(--text-body);line-height:1.5;border-radius:var(--menu-r)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-content{padding:var(--menu-inset)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item{min-height:var(--menu-item);padding:0 var(--gap-row);gap:var(--gap-row);border-radius:calc(var(--menu-r) - var(--menu-inset));cursor:default}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-icon{width:var(--icon-mark);height:var(--icon-mark)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-icon>svg{width:100%;height:100%}
+/* Text rows must not shrink when the SDK's flex column is height-limited.
+   A section labels its following actions; a note stays ordinary explanatory text. */
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item:is([data-menu-heading],[data-menu-description]){flex:none;opacity:1;min-height:0;font-size:var(--text-caption);line-height:var(--text-caption--line-height);white-space:normal;overflow-wrap:anywhere;padding-block:var(--gap-xxs)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-heading]{color:var(--muted-foreground);font-weight:var(--font-weight-label);padding-top:var(--gap-in)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-heading]:first-child{padding-top:var(--gap-xxs)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-description]{font-weight:var(--font-weight-body)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-description]:not(.text-destructive):not(.text-state-failed){color:var(--muted-foreground)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-description].text-destructive{color:var(--destructive)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-description].text-state-failed{color:var(--state-failed)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-item[data-menu-description]>.lg-menu-icon:empty{display:none}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-separator:has(+[data-menu-heading]){display:none}
+/* Sliding a plate between unequal-height rows briefly extends the scroll
+   bounds: scrollbars appear, narrow the rows and move the pointer's target.
+   Native-style hover changes location immediately; keep only its light fade. */
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-plate{border-radius:calc(var(--menu-r) - var(--menu-inset));transition:opacity var(--dur-120) var(--ease-out)}
+:is(.khor-glisse-menu,.lg-context-menu-card) .lg-menu-separator{margin:var(--gap-xxs) var(--gap-row)}
+.lg-menu-card[data-menu-superseded][data-phase],[data-menu-expanded] .lg-menu-card[data-menu-superseded],.anchored-menu[data-menu-superseded]{visibility:hidden;pointer-events:none}
+/* The pinned SDK paints inline trigger opacity through its exit spring. A
+   replaced menu already left the foreground, so its source is available now. */
+.khor-glisse-menu[data-menu-retired]>.lg-button{opacity:1!important}
+/* Glisse 1.0.2 captures the first page's size for its complete morph lifetime.
+   A shorter child page therefore closes through stale geometry. Keep the
+   SDK's controller/cleanup, but present all menus at their natural size with
+   its existing fade keyframe. No width/height, blur or text-clipping animation.
+   !important only shields these slots from the pinned SDK's inline spring. */
+.lg-menu-card{--lg-press-stretch:none}
+.lg-menu-card:not([data-phase=ahead]){transform:none!important}
+.lg-menu-card[data-phase=open]{opacity:1}
+.lg-menu-card[data-phase=leaving]{opacity:0!important;animation:none}
+.lg-menu-card>.lg-menu-surface{inset:0!important;width:auto!important;height:auto!important;transform:none!important;border-radius:inherit!important;opacity:1!important;--lg-landed:1!important}
+.lg-menu-card>.lg-menu-content{transform:none!important;filter:none!important;clip-path:none!important;opacity:1!important}
+.lg-menu-card>.lg-menu-glyph{display:none}
+.khor-glisse-menu:has(>.lg-menu-card[data-phase=open])>.lg-button{opacity:0!important}
+.khor-glisse-menu:has(>.lg-menu-card[data-phase=leaving])>.lg-button{opacity:1!important}
+/* The SDK's reduced-motion presentation remains in control. Only extend its
+   fade to ordinary motion; do not introduce a separate reduced-mode policy. */
+@media(prefers-reduced-motion:no-preference){
+  .lg-menu-card{transition:opacity var(--dur-120) var(--ease-out)}
+  .lg-menu-card[data-phase=open]{animation:lg-menu-fade var(--dur-120) var(--ease-out)}
+}
+@keyframes anchored-menu-enter{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.anchored-menu[data-state=open]{animation:none}}
+/* Use one icon slot consistently: nested labels must not fall back to the
+   32px source artwork while adjacent SDK icons are drawn at 20px. */
+[data-landing-strip] [data-rail-item]>svg{height:var(--ctl-glyph);width:var(--ctl-glyph)}
+/* The same navigation ink and material in both responsive shapes. The SDK
+   still owns the moving lens, its label copies and press/drag springs. */
+:is([data-landing-strip],[data-float-nav]).lg-tab-bar{--lg-field-glass:var(--glass-control-medium-fill);--lg-within:var(--glass-control-medium-fill);--lg-tab-selected:var(--rail-on-ink);--lg-tab-well:var(--glass-sel);--lg-tab-selection:transparent}
+[data-landing-strip].lg-tab-bar{--lg-tab-height:var(--glass-item-h);--lg-tab-inset:var(--glass-pad)}
+[data-landing-strip] :is(.lg-tab,.lg-tab-copy){gap:0}
+[data-navigation-glass-native][role=tablist]>[role=tab][aria-selected=true]{color:var(--rail-on-ink)}
+[data-landing-strip][data-navigation-glass-native]>[role=tab]{width:var(--lg-tab-width);height:var(--glass-item-h);flex:none}
+[data-float-nav][data-navigation-glass-native]>[role=tab]{height:calc(var(--nav-h) - 2 * var(--glass-pad))}
+:is([data-rail-more],[data-landing-current])[data-on=true]{--lg-foreground:var(--rail-on-ink);color:var(--rail-on-ink)}
+[data-float-nav].lg-tab-bar{--lg-tab-height:calc(var(--nav-h) - 2 * var(--glass-pad));--lg-tab-inset:var(--glass-pad)}
+[data-float-nav] .lg-tab{font-size:var(--text-caption)}
+[data-float-nav] .lg-tab-icon svg{height:var(--nav-glyph);width:var(--nav-glyph)}
+[data-segmented] [data-segment]{display:flex;align-items:center;justify-content:center;gap:var(--gap-xxs)}
+[data-segmented] [data-segment]>svg{height:var(--icon-mark);width:var(--icon-mark);flex:none}
+[data-segment-icon]{display:grid;place-items:center;flex:none;width:var(--icon-mark);height:var(--icon-mark)}
+[data-segment-icon]>svg{display:block;width:100%;height:100%}
+/* Fixed page destinations use the SDK's whole segmented controller and lens,
+   at the same geometry as adjacent head controls, without a second surface. */
+[data-segmented][data-appearance=glass].lg-segmented{--lg-tab-height:var(--glass-item-h);--lg-tab-inset:var(--glass-pad);--lg-field-glass:var(--glass-control-medium-fill);height:var(--glass-btn);padding:var(--glass-pad);border-radius:calc(var(--glass-btn) / 2);flex:none}
+[data-segmented][data-appearance=glass][data-icon-segments]{--lg-tab-width:var(--glass-item-w)}
+[data-segmented][data-icon-segments] [data-segment-icon]{width:var(--ctl-glyph);height:var(--ctl-glyph)}
+[data-segmented] .lg-tab{cursor:default}
+.composer-icon-action,.lg-button.composer-icon-action{height:var(--composer-item);width:var(--composer-item);min-width:var(--composer-item);padding:0;--lg-control-size:var(--composer-item)}
+.composer-icon-action>[data-control-icon]{width:var(--ctl-glyph);height:var(--ctl-glyph)}
+
+[data-search-tokens]{scrollbar-width:none}
+[data-search-tokens]::-webkit-scrollbar{display:none}
+/* Fields in the content layer use its stable control scale. */
+.lg-input:has(>[data-khor-field]),.lg-select:has(>[data-khor-field]),[data-choice-multiline]{--lg-control-size:var(--ctl-md);--lg-control-font:var(--text-body);max-width:none;min-width:0}
+.lg-combobox:has([data-khor-combobox]){max-width:none;min-width:0}
+.lg-input:has(>[data-khor-field][data-field-size=sm]),.lg-select:has(>[data-khor-field][data-field-size=sm]){--lg-control-size:var(--ctl-sm);--lg-control-font:var(--text-callout)}
+.lg-input:has(>[data-khor-field][data-field-size=lg]),.lg-select:has(>[data-khor-field][data-field-size=lg]){--lg-control-size:var(--ctl-lg)}
+
+@media (pointer:coarse){
+  /* The visible face and the transparent touch target are separate axes. */
+  [data-khor-action]::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--touch));height:max(100%,var(--touch));translate:-50% -50%}
+  /* Material never chooses geometry. Quiet and prominent form actions have
+     the same visible size; explicitly compact/inline actions keep theirs. */
+  .khor-button[data-control-size]:not([data-control-size=auto]):not([data-control-size=icon]):not([data-compact-primary]){min-height:var(--touch)}
+  .khor-button[data-compact-primary]{height:var(--ctl-lg)}
+  .lg-button[data-khor-button]:not([data-compact-primary]){--lg-control-size:var(--touch)}
+  .lg-button[data-khor-button][data-compact-primary]{--lg-control-size:var(--ctl-lg)}
+  .lg-button[data-khor-button][data-compact-primary]::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--touch));height:var(--touch);translate:-50% -50%}
+  .khor-button[data-popup-trigger]{min-height:var(--touch)}
+  :is(.lg-dialog-actions,[data-slot=dialog-footer]) [data-khor-action]{min-height:var(--touch)}
+  .lg-input:has(>[data-khor-field][data-field-size]),.lg-select:has(>[data-khor-field][data-field-size]),[data-choice-multiline]{--lg-control-size:var(--touch)}
+}

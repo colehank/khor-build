@@ -1,0 +1,20 @@
+[data-navigation-glass] {
+  --lg-glass: var(--glass-control-medium-fill);
+  --lg-blur: var(--glass-control-medium-blur);
+  --lg-rim-shine: var(--glass-rim-shine);
+  --lg-foreground: var(--foreground);
+  --lg-fill: var(--brand-strong);
+}
+[data-navigation-glass] > [data-navigation-glass-decoration] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-navigation-glass][data-glass-circle][data-on="true"] {
+  --lg-foreground: var(--rail-on-ink);
+}
+[data-navigation-glass][data-glass-circle]:is([data-on="true"],[data-state="open"]) {
+  --lg-glass: var(--glass-sel);
+}
