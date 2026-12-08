@@ -42,6 +42,6 @@ for name in ["native.sh", "development.sh", "package-lab.py", "update-lab.py", "
     shutil.copyfile(Path(__file__).with_name(name), output / name)
 for name in ["mobile_checkpoints.py", "mobile-runtime-supervise.py", "mobile-runtime-checkpoint.py"]:
     shutil.copyfile(Path(__file__).with_name(name), output / name)
-for name in ["install-idevice-tools.py", "ios-tools-check.py"]:
+for name in ["install-idevice-tools.py", "ios-tools-check.py", "ios-destination-probe.py"]:
     shutil.copyfile(Path(__file__).with_name(name), output / name)
 (output / "source.json").write_text(json.dumps(info, indent=2) + "\n")
