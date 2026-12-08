@@ -1,0 +1,39 @@
+[data-session-header]{position:relative;z-index:10}
+[data-session-header] [data-session-identity]{gap:var(--gap-row)}
+/* Match the header control by painted diameter, including the external state
+   ring. Only the header grows; tab-strip and terminal faces keep their size. */
+[data-session-header] [data-session-avatar]{width:var(--glass-btn);height:var(--glass-btn);--tab-face:calc(var(--glass-btn) - 2 * (var(--halo-gap) + var(--halo-w)));--kind-mark-tab:var(--kind-mark);--kind-mark-tab-glyph:var(--kind-mark-glyph)}
+.lab-model-summary{display:flex;align-items:baseline;gap:var(--gap-xxs);min-width:0;white-space:nowrap}
+.lab-model-summary>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lab-model-summary>span:not(:first-child){flex:none}
+[data-lab-compose-input]{position:relative;display:grid;grid-template-columns:var(--composer-item) minmax(0,1fr) auto;column-gap:var(--gap-xxs);align-items:end}
+[data-lab-compose-input][data-chat-compose-stacked]{display:flex;align-items:stretch}
+[data-lab-compose-input]>[data-lab-add]{grid-column:1;grid-row:1}
+[data-lab-compose-input]>[data-composer-text]{grid-column:2;grid-row:1;width:100%}
+[data-lab-compose-input]>:is([data-chat-send],[data-chat-stop]){grid-column:3;grid-row:1}
+[data-lab-compose-input][data-lab-compose-expanded]{row-gap:var(--gap-xxs)}
+[data-lab-compose-expanded]>[data-composer-text]{grid-column:1/-1;grid-row:1}
+[data-lab-compose-expanded]>:is([data-lab-add],[data-chat-send],[data-chat-stop]){grid-row:2}
+
+/* The SDK edge belongs to the same native transcript viewport that TanStack
+   measures. The title and its controls float over that one reading surface. */
+:is([data-chat-surface],[data-conversation-composer]){--chat-text-inset:calc(1.5 * var(--spacing) + var(--gap-in))}
+:is([data-chat-scroll],[data-machine-chat-scroll]){padding-inline:calc(var(--gap-row) + var(--chat-text-inset))}
+[data-chat-scroll]{overflow-anchor:none}
+/* Long source-backed conversations already have a global history scrollbar.
+   Keep its semantic range instead of adding a second, window-only track. */
+.lg-scroll-area:has(>[data-global-history])>.lg-scroller{display:none}
+/* Text inside the glass shares the transcript's measure. The shell adds its
+   existing padding outside that measure, including at the viewport limit. */
+[data-composer-column]{max-width:calc(var(--measure) + 2 * var(--chat-text-inset))}
+[data-chat-surface]{position:relative}
+:is([data-session-screen],[data-chat-surface]){padding-bottom:var(--attachment-panel-room,0rem)}
+[data-chat-surface]>[data-conversation-composer]:has([data-chat-box]),
+[data-session-screen][data-deck-at="top"]>[data-session-composer]:has([data-chat-box]){position:absolute;inset-inline:0;bottom:0;z-index:10;pointer-events:none}
+[data-chat-surface]>[data-conversation-composer]:has([data-chat-box]),[data-session-screen][data-deck-at="top"]>[data-session-composer]:has([data-chat-box]){bottom:var(--attachment-panel-room,0rem)}
+[data-conversation-composer] [data-chat-box],
+[data-conversation-composer] :is(button,a,input,textarea,[role="dialog"]){pointer-events:auto}
+:is([data-chat-surface],[data-session-screen][data-deck-at="top"]) :is([data-chat-scroll],[data-machine-chat-scroll]){padding-bottom:calc(var(--chat-composer-room,0rem) + var(--gap-pane));scroll-padding-bottom:calc(var(--chat-composer-room,0rem) + var(--gap-in))}
+[data-chat-surface] [data-history-scrollbar]{bottom:var(--chat-composer-room,0rem)}
+[data-chat-surface] [data-history-edge-loading="newer"]{bottom:calc(var(--chat-composer-room,0rem) + var(--gap-in))}
+[data-chat-surface] :is([data-chat-turn-index],[data-turn-index-empty]){margin-bottom:var(--chat-composer-room,0rem)}
