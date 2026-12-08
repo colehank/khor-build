@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "source": "6939d46043cf1d9df8bf43102e5db2c7b0b99694",
+  "tree": "ad6825efd1dd25ca1b490721857d0ca0b037632c",
+  "baseProduct": "6e528fce85fd156126592f74e729da377c5e7b0d",
+  "trackedFiles": 3577,
+  "module": "crates/node/src/runtime_task_census.rs",
+  "moduleSHA256": "ba474cd6e73d3c01c908dff91074aaf80ad688b810b1b7eff4f5bb98f5e3d063",
+  "lockSHA256": "f9200d68a2c366e4699444830000e84f0d54188360cacdba79390f2264ba4ab9",
+  "buildTimeoutSeconds": 600,
+  "testTimeoutSeconds": 300,
+  "testName": "tests::records_spawn_completion_and_abort_without_retaining_the_runtime",
+  "minimumDiskBytes": 5368709120,
+  "minimumMemoryBytes": 2147483648,
+  "defaultStacks": true,
+  "cargoJobs": 1,
+  "heavyProductBuild": false,
+  "nodeIntegrationQualified": false,
+  "productQualified": false,
+  "resourceQualified": false,
+  "wholeGoalComplete": false
+}

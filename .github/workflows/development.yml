@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition' && inputs.task != 'runtime-task-census-unit'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -460,8 +460,37 @@ jobs:
           compression-level: 0
           if-no-files-found: warn
 
+  runtime-task-census-unit:
+    if: inputs.task == 'runtime-task-census-unit'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {}
+    steps:
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          components: rustfmt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - name: Validate the exact census module with real Tokio hooks
+        env:
+          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+          REPORT_DIR: ${{ runner.temp }}/task-census-unit-evidence
+          CENSUS_PRIVATE: ${{ runner.temp }}/task-census-unit-private
+        run: python3 -B -S "$SOURCE_PACKAGE/runtime-task-census-unit.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-task-census-unit-evidence
+          path: ${{ runner.temp }}/task-census-unit-evidence
+          retention-days: 7
+          if-no-files-found: warn
+
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition]
+    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
