@@ -99,8 +99,14 @@ try:
         elif not shutil.which(tool, path=environment["PATH"]):
             run("install-" + tool, ["brew", "install", formula], 900)
         assert shutil.which(tool, path=environment["PATH"]), "Missing iOS development prerequisite: " + tool
+    run("install-idevice-tools", [sys.executable, str(package / "install-idevice-tools.py"),
+                                 str(builder / "ios-tools"), str(report / "upstream-idevice-tools.json")], 900)
+    device_tools = json.loads((report / "upstream-idevice-tools.json").read_text())
+    assert device_tools["exit"] == 0 and device_tools["makeJobs"] == 1
+    environment["PATH"] = device_tools["binDir"] + os.pathsep + environment["PATH"]
     (report / "mobile-runtime-tools.json").write_text(json.dumps({
         "xcodegen": output("xcodegen", "--version"), "cocoapods": output("pod", "--version"),
+        "libimobiledevice": output("idevicesyslog", "--version"),
         "homebrewMakeJobs": environment["HOMEBREW_MAKE_JOBS"]}, indent=2) + "\n")
     # Warm the original generator with the same frontend command used by the SDK
     # gate. hot.prepare retains its own original 1800-second generator budget.

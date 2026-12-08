@@ -28,6 +28,12 @@ fi
 git -C "$source_dir" -c protocol.file.allow=always fetch "$SOURCE_PACKAGE/source.git" "$SOURCE_SHA"
 git -C "$source_dir" checkout --detach "$SOURCE_SHA"
 cd "$source_dir"
+if [[ "$DEV_TASK" = ios-tools-check ]]; then
+  /usr/sbin/taskpolicy -B -t 0 -l 0 -p $$
+  unset RUST_MIN_STACK TOKIO_WORKER_THREADS
+  python3 "$SOURCE_PACKAGE/ios-tools-check.py" "$PWD" "$REPORT_DIR"
+  exit 0
+fi
 if [[ "$DEV_TASK" = resolve ]]; then
   trap 'git restore -- Cargo.lock' EXIT
   cargo update --workspace

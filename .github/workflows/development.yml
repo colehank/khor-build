@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, macos-script-controls, mobile-sdk, mobile-runtime]
+        options: [fast, portable, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, macos-script-controls, mobile-sdk, mobile-runtime, ios-tools-check]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -72,7 +72,7 @@ jobs:
           PYTHON
           python3 control/scripts/ios-checkpoint-check.py
       - name: Validate the isolated mobile SDK controls
-        if: inputs.task == 'mobile-sdk' || inputs.task == 'mobile-runtime'
+        if: inputs.task == 'mobile-sdk' || inputs.task == 'mobile-runtime' || inputs.task == 'ios-tools-check'
         run: |
           set -euo pipefail
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -82,6 +82,8 @@ jobs:
           ast.parse(pathlib.Path('control/scripts/mobile-sdk.py').read_text())
           ast.parse(pathlib.Path('control/scripts/mobile-runtime.py').read_text())
           ast.parse(pathlib.Path('control/scripts/install-xcodegen.py').read_text())
+          ast.parse(pathlib.Path('control/scripts/install-idevice-tools.py').read_text())
+          ast.parse(pathlib.Path('control/scripts/ios-tools-check.py').read_text())
           PYTHON
           python3 control/scripts/ios-checkpoint-check.py
       - name: Prepare source and trusted control scripts
@@ -205,7 +207,7 @@ jobs:
     if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check' && inputs.task != 'portable' && inputs.task != 'macos-script-controls'
     needs: prepare
     concurrency:
-      group: ${{ inputs.task == 'mobile-runtime' && 'runtime-architecture-hosted-ios-runtime' || inputs.task == 'mobile-sdk' && 'runtime-architecture-hosted-mobile-sdk' || 'runtime-architecture-hosted-native' }}
+      group: ${{ (inputs.task == 'mobile-runtime' || inputs.task == 'ios-tools-check') && 'runtime-architecture-hosted-ios-runtime' || inputs.task == 'mobile-sdk' && 'runtime-architecture-hosted-mobile-sdk' || 'runtime-architecture-hosted-native' }}
       cancel-in-progress: false
     permissions: {}
     runs-on: macos-26-intel
@@ -276,7 +278,7 @@ jobs:
               path.write_text(text)
           PYTHON
           df -h "$RUNNER_TEMP"
-          if [[ "$DEV_TASK" = fast || "$DEV_TASK" = mobile-sdk || "$DEV_TASK" = mobile-runtime ]]; then
+          if [[ "$DEV_TASK" = fast || "$DEV_TASK" = mobile-sdk || "$DEV_TASK" = mobile-runtime || "$DEV_TASK" = ios-tools-check ]]; then
             mkdir -p "$builder_root/home" "$builder_root/run" "$builder_root/tmp"
             chmod 700 "$builder_root/home" "$builder_root/run" "$builder_root/tmp"
             if [[ "$DEV_TASK" = mobile-runtime ]]; then

@@ -13,6 +13,15 @@ from mobile_checkpoints import read
 
 scripts = Path(__file__).resolve().parent
 control = (scripts / 'mobile-runtime.py').read_text()
+prerequisite = '''    run("install-idevice-tools", [sys.executable, str(package / "install-idevice-tools.py"),
+                                 str(builder / "ios-tools"), str(report / "upstream-idevice-tools.json")], 900)
+    device_tools = json.loads((report / "upstream-idevice-tools.json").read_text())
+    assert device_tools["exit"] == 0 and device_tools["makeJobs"] == 1
+    environment["PATH"] = device_tools["binDir"] + os.pathsep + environment["PATH"]
+'''
+for addition in [prerequisite, '        "libimobiledevice": output("idevicesyslog", "--version"),\n']:
+    assert control.count(addition) == 1
+    control = control.replace(addition, '', 1)
 for addition in ['\nfrom mobile_checkpoints import barrier\n',
                  '    barrier(report, identity, results, "bootstrap")\n',
                  '    barrier(report, identity, results, "frontend")\n']:
@@ -20,7 +29,8 @@ for addition in ['\nfrom mobile_checkpoints import barrier\n',
     control = control.replace(addition, '', 1)
 assert hashlib.sha256(control.encode()).hexdigest() == 'e9f6e1076b73f1b745b10b1cc745817002f43f1f6257fac75121368942df9e15'
 for name in ['mobile_checkpoints.py', 'mobile-runtime.py', 'mobile-runtime-supervise.py',
-             'mobile-runtime-checkpoint.py', 'ios-checkpoint-check.py']:
+             'mobile-runtime-checkpoint.py', 'ios-checkpoint-check.py',
+             'install-idevice-tools.py', 'ios-tools-check.py']:
     ast.parse((scripts / name).read_text(), filename=name)
 workflow = (scripts.parent / '.github/workflows/development.yml').read_text()
 job = workflow.split('  development:\n', 1)[1].split('\n  windows-frontend:', 1)[0]
@@ -89,7 +99,7 @@ with tempfile.TemporaryDirectory(prefix='ios-checkpoint-controls-') as temporary
                     assert os.getpgid(child.pid) == child.pid
                     os.killpg(child.pid, signal.SIGTERM)
                     child.wait(timeout=10)
-print(json.dumps(dict(originalControlAllBytesRestoredByRemovingOnlyThreeInsertions=True,
+print(json.dumps(dict(originalControlAllBytesRestoredAfterDeclaredToolAndCheckpointInsertions=True,
     actualSameChildBootstrapAndFrontendCheckpointsPassed=True,
     actualOriginalChildFailure17RetainedAndPropagated=True,
     original240MinuteJobAndAllOriginalProductProbeBudgetsKept=True,
