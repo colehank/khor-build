@@ -287,9 +287,12 @@ class Fixture:
                     return None
                 assert info['web']['addr'] == '127.0.0.1:' + str(self.port)
         else:
-            if info.get('web', {}).get('state') == 'starting':
+            state = (info.get('web') or {}).get('state')
+            # The frozen legacy seed can still contain an absent Web receipt.
+            # Wait for the current resident's explicit disabled publication.
+            if state in (None, 'starting'):
                 return None
-            assert info.get('web', {}).get('state') == 'disabled'
+            assert state == 'disabled'
             with socket.socket() as probe:
                 assert probe.connect_ex(('127.0.0.1', self.port)) != 0
         with socket.socket() as probe:
