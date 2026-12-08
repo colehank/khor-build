@@ -84,13 +84,14 @@ class Commands:
         self.count += 1
         label = '%04d-%s' % (self.count, name)
         started = time.monotonic()
+        measurement_child = None
         # Publish a measurement child's PID/birth before any sampler census
         # can classify it as an owned product process.
         with sampler.lock if sampler is not None else nullcontext():
             child = subprocess.Popen(list(map(str, args)), env=env or self.environment, cwd=cwd,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             if sampler:
-                sampler.control(child.pid)
+                measurement_child = sampler.control(child.pid)
         try:
             stdout, stderr = child.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -106,6 +107,7 @@ class Commands:
         (self.report / (label + '.stdout.log')).write_bytes(stdout)
         (self.report / (label + '.stderr.log')).write_bytes(stderr)
         self.rows.append(dict(label=label, argv=list(map(str, args)), exit=child.returncode,
+                              measurementChild=measurement_child,
                               elapsedSeconds=time.monotonic()-started,
                               stdoutSHA256=hashlib.sha256(stdout).hexdigest(), stderrSHA256=hashlib.sha256(stderr).hexdigest()))
         assert child.returncode == expected, (label, child.returncode)
@@ -468,6 +470,10 @@ class Fixture:
                 self.service_log.close()
 
     def abort(self):
+        save(self.report / (self.label + '-sampling-error.json'), dict(
+            samplerError=self.sampler.error, samplerErrorTraceback=self.sampler.error_traceback,
+            lastCatalogueContext=self.sampler.last_catalogue_context,
+            noFailedFixtureOrResourceQualification=True))
         self.sampler.allow_exit('node', 'keeper', 'session-host', 'user-shell', 'gui')
         self.sampler.set_phase(self.label + '-failed-fixture-cleanup', verify=False)
         if self.connection is not None:
