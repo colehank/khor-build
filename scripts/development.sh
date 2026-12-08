@@ -139,8 +139,10 @@ PYTHON
     if [[ ! -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]; then
       (cd apps/gui && node node_modules/playwright-core/cli.js install chrome)
     fi
+    python3 "$SOURCE_PACKAGE/fast-checkpoint.py" "$REPORT_DIR" "$$" bootstrap
     npm run gen --prefix apps/gui
     python3 scripts/local_checks.py gui
+    python3 "$SOURCE_PACKAGE/fast-checkpoint.py" "$REPORT_DIR" "$$" frontend
     export KHOR_TEST_CHROME=1
     (cd apps/gui && node node_modules/playwright-core/cli.js install webkit)
     list_scroll_exit=0

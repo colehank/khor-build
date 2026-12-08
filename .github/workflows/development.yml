@@ -70,6 +70,13 @@ jobs:
           for name in ('windows_stage_common.py', 'windows-stage-source.py', 'windows-shared-frontend.py', 'merge-windows-installed.py', 'windows-native-owner.py'):
               ast.parse((root / name).read_text(), filename=name)
           PYTHON
+      - name: Validate the hosted fast checkpoint transport
+        if: inputs.task == 'fast' || inputs.task == 'windows-split-check'
+        run: |
+          set -euo pipefail
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -shellcheck= -pyflakes= control/.github/workflows/development.yml
+          python3 control/scripts/fast-checkpoint-check.py
       - name: Prepare source and trusted control scripts
         env:
           SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
@@ -265,10 +272,46 @@ jobs:
           if [[ "$DEV_TASK" = fast ]]; then
             mkdir -p "$builder_root/home" "$builder_root/run" "$builder_root/tmp"
             chmod 700 "$builder_root/home" "$builder_root/run" "$builder_root/tmp"
-            env HOME="$builder_root/home" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" XDG_RUNTIME_DIR="$builder_root/run" TMPDIR="$builder_root/tmp" /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
+            if [[ "$DEV_TASK" = fast ]]; then
+              export FAST_RUNTIME_CHECKPOINTS=1
+              nohup python3 "$SOURCE_PACKAGE/hosted-task-supervise.py" "$REPORT_DIR" env HOME="$builder_root/home" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" XDG_RUNTIME_DIR="$builder_root/run" TMPDIR="$builder_root/tmp" /bin/bash "$SOURCE_PACKAGE/development.sh" >"$REPORT_DIR/task.log" 2>&1 </dev/null &
+              python3 "$SOURCE_PACKAGE/hosted-task-checkpoint.py" "$REPORT_DIR" wait bootstrap
+            else
+              env HOME="$builder_root/home" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" XDG_RUNTIME_DIR="$builder_root/run" TMPDIR="$builder_root/tmp" /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
+            fi
           else
             /bin/bash "$SOURCE_PACKAGE/development.sh" 2>&1 | tee "$REPORT_DIR/task.log"
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && inputs.task == 'fast'
+        with:
+          name: dev-fast-bootstrap-checkpoint
+          path: ${{ runner.temp }}/dev-evidence
+          if-no-files-found: error
+          retention-days: 7
+      - name: Resume the original fast frontend commands
+        if: success() && inputs.task == 'fast'
+        env:
+          REPORT_DIR: ${{ runner.temp }}/dev-evidence
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/source-package/hosted-task-checkpoint.py" "$REPORT_DIR" resume bootstrap
+          python3 "$RUNNER_TEMP/source-package/hosted-task-checkpoint.py" "$REPORT_DIR" wait frontend
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && inputs.task == 'fast'
+        with:
+          name: dev-fast-frontend-checkpoint
+          path: ${{ runner.temp }}/dev-evidence
+          if-no-files-found: error
+          retention-days: 7
+      - name: Resume all original fast browser and Agent checks
+        if: success() && inputs.task == 'fast'
+        env:
+          REPORT_DIR: ${{ runner.temp }}/dev-evidence
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/source-package/hosted-task-checkpoint.py" "$REPORT_DIR" resume frontend
+          python3 "$RUNNER_TEMP/source-package/hosted-task-checkpoint.py" "$REPORT_DIR" wait terminal
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
