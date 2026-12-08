@@ -142,7 +142,9 @@ class Installer:
                                 ('host', self.application / 'Contents/MacOS/khor-session-host'),
                                 ('node', self.application / 'Contents/MacOS/khor-server')]:
             if not path.exists():
-                assert name == 'baseline' and component == 'node'
+                # rc.35 runs the session-host entry from its CLI or desktop
+                # executable; the actual runtime image is verified below.
+                assert name == 'baseline' and component in ('host', 'node')
                 continue
             row = json.loads(self.commands.run('identity-' + name + '-' + component, [path, '_release_info'], timeout=30))
             assert row['build']['source'] == version['info'].get('binarySource', version['info'].get('source'))
@@ -151,6 +153,8 @@ class Installer:
         assert metadata['gui']['metadata']['component'] == 'desktop-app'
         if name == 'candidate':
             assert set(metadata) == {'cli', 'gui', 'host', 'node'}
+        else:
+            assert set(metadata) == {'cli', 'gui'}
         save(self.report / (name + '-installation-%s.json' % self.commands.count),
              dict(packageSHA256=version['info']['packageSHA256'], actualPayloadEqualsExpandedOriginal=True, components=metadata))
         return gui, metadata
@@ -279,6 +283,8 @@ class Fixture:
         if self.version == 'candidate':
             assert Path(self.node['executable']).name == 'khor-server'
             assert digest(self.node['executable']) == self.metadata['node']['sha256']
+        else:
+            assert digest(self.node['executable']) in {self.metadata[name]['sha256'] for name in ('cli', 'gui')}
         if self.service is not None and self.service.pid != self.node['pid']:
             supervisor = self.sampler.register('keeper', self.service.pid)
             self.started.append(supervisor)
@@ -327,7 +333,18 @@ class Fixture:
         self.host = self.sampler.register('session-host', record['host_pid'])
         self.child = self.sampler.register('user-shell', record['child_pid'])
         self.started.extend([self.host, self.child])
-        assert digest(self.host['executable']) == self.metadata['host']['sha256']
+        host_digest = digest(self.host['executable'])
+        if self.version == 'baseline':
+            original, = [row for name, row in self.metadata.items()
+                         if name in ('cli', 'gui') and row['sha256'] == host_digest]
+            actual = json.loads(self.commands.run(self.label + '-legacy-host-image-identity',
+                [self.host['executable'], '_release_info'], env=self.environment, timeout=30, sampler=self.sampler))
+            assert actual == original['metadata']
+            save(self.report / (self.label + '-legacy-host-image.json'), dict(originalInstalledImage=original,
+                actualHost=self.host, actualRuntimeImageSHA256=host_digest, actualMetadata=actual,
+                sameOriginalPublishedImageUsedForLegacyHost=True))
+        else:
+            assert host_digest == self.metadata['host']['sha256']
         self.generation = json.loads(self.cli('terminal', 'read', self.session))['output']['generation']
         self.host_path = host_path
         self.host_record = {k: record[k] for k in ('host_pid', 'child_pid')}
