@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "ready": false,
+  "ready": true,
   "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
   "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
   "candidateArtifactId": 16139654140,
@@ -18,7 +18,7 @@
   "allOriginalLinuxFieldAcceptanceStillRequired": true,
   "actualOriginalMacInstalledComponentAndSameSourceVerified": true,
   "readOnlyArchivalUsedOriginalFieldLockAndResourceFloors": true,
-  "actualNativeSamplerAssessmentSHA256": "15b7040e08837cac8ec1d5d73754039d085dc98f8ab4da0ed15ced8a476e98fb",
+  "actualNativeSamplerAssessmentSHA256": "d7c985c4daa3f649e31c1a4562c2aa18cf36396dc61aaf98a13f57dd3a794b38",
   "physicalInputs": {
     "candidate": {
       "archive": "/nfs/t1/userhome/zzl-zgh/khor-runtime-architecture-archive/20261203/native-artifact-6e528f-mac-matrix-independent-candidate.283953866b7b4706854a398da72195db/original.zip",
@@ -50,7 +50,9 @@
   "actualNativeControlCensusRun": 48054210316,
   "actualNative64ShortControlChildrenAndReferenceAndGuiRetirementIndependentlyVerified": true,
   "priorOpaqueStartupAssertionRemainsOpen": true,
-  "pendingCorrectedObserverNativeValidation": true,
+  "pendingCorrectedObserverNativeValidation": false,
   "actualOriginalNodeCounterDiagnosticRun": 48067667597,
-  "actualOriginalNodeCounterAssessmentSHA256": "577a51f31e455567c69a169f959979a6882a5e94edd1512cf8c1db03a4444df9"
+  "actualOriginalNodeCounterAssessmentSHA256": "577a51f31e455567c69a169f959979a6882a5e94edd1512cf8c1db03a4444df9",
+  "actualCorrectedObserverNativeSamplerRun": 48069766018,
+  "actualCorrectedObserverNativeSamplerAndRawCountersVerified": true
 }
