@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -91,10 +92,31 @@ exit_code = 1
 try:
     executable = usable(candidates())
     if executable is None:
-        # The actual Intel failure had no bottle. Build the real upstream
-        # formula with one make job instead of invoking Tauri's bottle retry.
-        # The caller retains its 900-second prerequisite deadline.
-        call(['brew', 'install', '--build-from-source', 'homebrew/core/libimobiledevice'], timeout=840)
+        # --build-from-source applies to explicitly named formulae, including
+        # missing build dependencies. Resolve the complete graph first;
+        # --missing would override --include-build in `brew deps`.
+        def core_name(value):
+            value = value.removeprefix('homebrew/core/')
+            assert re.fullmatch(r'[a-z0-9][a-z0-9+_.@-]*', value), value
+            return value
+
+        graph = call(['brew', 'deps', '--include-build', '--topological', '--full-name',
+                      'homebrew/core/libimobiledevice']).stdout.splitlines()
+        ordered = list(dict.fromkeys([core_name(n) for n in graph] + ['libimobiledevice']))
+        installed_names = set(call(['brew', 'list', '--formula', '--full-name']).stdout.splitlines())
+        installed_names = {n.removeprefix('homebrew/core/') for n in installed_names}
+        outdated = call(['brew', 'outdated', '--formula', '--quiet',
+                         *['homebrew/core/' + n for n in ordered]], check=False)
+        assert outdated.returncode in (0, 1)
+        outdated_names = {core_name(n) for n in outdated.stdout.splitlines()}
+        assert outdated_names <= set(ordered)
+        selected = [n for n in ordered if n not in installed_names or n in outdated_names]
+        selected = list(dict.fromkeys(selected + ['libimobiledevice']))
+        receipt['dependencyResolution'] = dict(includeBuild=True, topological=True,
+            allCoreFormulae=ordered, missing=[n for n in ordered if n not in installed_names],
+            outdated=sorted(outdated_names), explicitlySourceBuilt=selected)
+        call(['brew', 'install', '--build-from-source',
+              *['homebrew/core/' + n for n in selected]], timeout=840)
         executable = usable(candidates())
     assert executable is not None, 'No working real idevicesyslog after dependency installation'
     physical = executable.resolve(strict=True)
