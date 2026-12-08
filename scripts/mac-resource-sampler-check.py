@@ -40,6 +40,18 @@ assert admission['ready'] is False
 out = dict(runId=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATTEMPT'], source=identity,
            actualKhorProductOrInstallerExecuted=False, fullMacResourceMatrixQualified=False,
            nativeInstrumentOnly=True, wholeGoalComplete=False)
+usage_records = []
+usage_lock = __import__('threading').Lock()
+original_usage = module.native.usage
+def observed_usage(pid):
+    value = original_usage(pid)
+    record = dict(pid=pid, monotonic=time.monotonic(), started=int(value.started),
+        footprint=int(value.footprint), lifetimePeak=int(value.lifetime_peak),
+        userTimeNs=int(value.user), systemTimeNs=int(value.system), rawV4Hex=bytes(value).hex())
+    with usage_lock:
+        usage_records.append(record)
+    return value
+module.native.usage = observed_usage
 sampler = reference = gui = None
 measurement_children = []
 try:
@@ -145,6 +157,11 @@ except BaseException as error:
     out.update(exit=1, errorClass=type(error).__name__, error=str(error))
     raise
 finally:
+    driver.save(report / 'native-usage-observations.json', dict(
+        observations=usage_records, originalNativeUsageReturnValuesUnmodified=True,
+        sdkUsageBytes=__import__('ctypes').sizeof(module.native.Usage),
+        samplerErrorTraceback=sampler.error_traceback if sampler is not None else None,
+        lastCatalogueContext=sampler.last_catalogue_context if sampler is not None else None))
     for child in measurement_children:
         if child.poll() is None:
             child.terminate()

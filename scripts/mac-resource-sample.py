@@ -26,6 +26,7 @@ class Sampler:
         self.gui_program = str(Path(gui_program).resolve())
         self.fixed, self.coalitions, self.controls, self.seen = {}, set(), {}, {}
         self.samples, self.error = [], None
+        self.error_traceback, self.last_catalogue_context = None, None
         self.phase, self.phase_start = 'startup', time.monotonic()
         self.lock, self.stop = threading.RLock(), threading.Event()
         self.observer = native.identity(__import__('os').getpid())
@@ -116,6 +117,8 @@ class Sampler:
                     errors.append(dict(pid=pid, errno=error.errno, errorClass=type(error).__name__))
                 continue
             catalog.append((pid, path, ids[0]))
+            self.last_catalogue_context = dict(pid=pid, executable=path, resourceCoalition=ids[0],
+                                              observerCoalition=self.observer['resourceCoalition'])
             if path == self.gui_program:
                 assert ids[0] > 0 and ids[0] != self.observer['resourceCoalition']
                 coalitions.add(ids[0])
@@ -206,6 +209,7 @@ class Sampler:
                 self.stop.wait(max(0, deadline-time.monotonic()))
         except BaseException as error:
             self.error = type(error).__name__ + ': ' + str(error)
+            self.error_traceback = __import__('traceback').format_exc()
 
     def start(self):
         self.thread.start()
