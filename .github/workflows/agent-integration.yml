@@ -58,6 +58,7 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           set -euo pipefail
+          cargo test --manifest-path checks/Cargo.toml -p khor-acp --test configuration 2>&1 | tee evidence/steering-wire.log
           cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib configuration:: -- --nocapture 2>&1 | tee evidence/configuration-unit.log
           cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib session_read:: -- --nocapture 2>&1 | tee evidence/read-unit.log
           cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_read -- --nocapture 2>&1 | tee evidence/read-wire.log
@@ -100,6 +101,8 @@ jobs:
           cargo run -q -p khor-gui-core --bin gen_bindings 2>&1 | tee ../../evidence/bindings.log
           cargo run -q -p khor-catalog --bin gen_ts > apps/gui/src/gen/catalog.ts
           tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
+          cargo test -p khor-node --lib gui_input:: -- --test-threads=1 2>&1 | tee ../../evidence/input-queue.log
+          cargo test -p khor-node --lib gui_host:: -- --test-threads=1 2>&1 | tee ../../evidence/host-input.log
           cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
           cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
           cargo test -p khor-node --lib session_content::configuration:: -- --test-threads=1 2>&1 | tee ../../evidence/node-configuration.log
