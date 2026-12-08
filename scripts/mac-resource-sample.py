@@ -55,13 +55,19 @@ class Sampler:
 
     def control(self, pid):
         try:
-            row = native.identity(pid)
+            before = native.usage(pid).started
+            after = native.usage(pid).started
         except OSError as error:
             if error.errno == errno.ESRCH:
                 return
             raise
+        # Control-plane children need a kernel birth identity, not a memory
+        # peak measurement while they are between fork, exec and exit.
+        assert before == after > 0
+        row = dict(pid=pid, startAbstime=int(after))
         with self.lock:
             self.controls[pid] = row
+        return row
 
     def set_phase(self, phase, verify=True):
         if verify:
@@ -98,7 +104,7 @@ class Sampler:
                      for pid, d in self.fixed.items()}
             coalitions, controls = set(self.coalitions), dict(self.controls)
             phase, phase_start = self.phase, self.phase_start
-        rows, errors, disappeared, catalog = [], [], [], []
+        rows, errors, disappeared, catalog, excluded_controls = [], [], [], [], []
         for pid in native.user_pids():
             try:
                 path = native.executable(pid)
@@ -119,6 +125,18 @@ class Sampler:
             path = Path(path)
             if not (pid in fixed or coalition in coalitions or any(path == root or root in path.parents for root in self.roots)):
                 continue
+            if pid in controls:
+                try:
+                    birth = native.usage(pid).started
+                except OSError as error:
+                    if error.errno == errno.ESRCH:
+                        disappeared.append(pid)
+                    else:
+                        errors.append(dict(pid=pid, errno=error.errno, errorClass=type(error).__name__))
+                    continue
+                if birth == controls[pid]['startAbstime']:
+                    excluded_controls.append(dict(pid=pid, startAbstime=int(birth), executable=str(path)))
+                    continue
             try:
                 row = native.identity(pid)
             except OSError as error:
@@ -167,6 +185,7 @@ class Sampler:
         return dict(monotonic=time.monotonic(), phase=phase, phaseElapsedSeconds=time.monotonic()-phase_start,
                     processes=rows, rolesPhysicalFootprintBytes=roles, sumKhorPhysicalFootprintBytes=total,
                     measurementObserver=observer,
+                    excludedMeasurementControls=excluded_controls,
                     sumUserShellPhysicalFootprintBytes=roles.get('user-shell', 0),
                     readErrors=errors, disappearedDuringUidScan=disappeared, safetyStops=safety,
                     diskAvailableBytes=free, uniquePidBirthOnly=True,

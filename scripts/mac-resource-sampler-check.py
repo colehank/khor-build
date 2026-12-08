@@ -41,6 +41,7 @@ out = dict(runId=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATT
            actualKhorProductOrInstallerExecuted=False, fullMacResourceMatrixQualified=False,
            nativeInstrumentOnly=True, wholeGoalComplete=False)
 sampler = reference = gui = None
+measurement_children = []
 try:
     memory = int(commands.run('physical-memory', ['sysctl', '-n', 'hw.memsize']))
     assert memory >= 7 * 1024**3 and __import__('shutil').disk_usage(root).free >= 20 * 1024**3
@@ -62,7 +63,10 @@ try:
         CFBundleShortVersionString='0.0.0', LSMinimumSystemVersion='13.0', NSHighResolutionCapable=True)))
     commands.run('sign-only-native-fixture', ['codesign', '--force', '--sign', '-', app])
     reference = subprocess.Popen(['/bin/sleep', '600'], env=environment)
-    sampler = module.Sampler(report / 'samples.jsonl', [app], binary, config['protocol'])
+    control_program = root / 'measurement-sleep'
+    __import__('shutil').copy2('/bin/sleep', control_program)
+    assert driver.digest(control_program) == driver.digest('/bin/sleep')
+    sampler = module.Sampler(report / 'samples.jsonl', [app, control_program], binary, config['protocol'])
     original_reference = sampler.register('reference', reference.pid)
     sampler.start()
     names = ('HOME', 'XDG_RUNTIME_DIR', 'TMPDIR', 'KHOR_RESOURCE_PROBE_ROOT')
@@ -72,6 +76,36 @@ try:
     assert ready['actualWebKitJavaScriptReady'] and Path(ready['bundle']) == app
     gui = sampler.register('gui', ready['pid'])
     assert gui['resourceCoalition'] != original_reference['resourceCoalition']
+    sampler.set_phase('measurement-control-census')
+    with sampler.lock:
+        controlled = subprocess.Popen([control_program, '30'], env=environment)
+        measurement_children.append(controlled)
+        control_identity = sampler.control(controlled.pid)
+        unregistered = subprocess.Popen([control_program, '30'], env=environment)
+        measurement_children.append(unregistered)
+        time.sleep(.2)  # Settle this test helper before its first full resource read.
+        counted_identity = module.native.identity(unregistered.pid)
+        census = sampler.collect()
+    assert control_identity is not None and module.key(control_identity) != module.key(counted_identity)
+    assert not any(module.key(row) == module.key(control_identity) for row in census['processes'])
+    assert any(module.key(row) == module.key(control_identity) for row in census['excludedMeasurementControls'])
+    assert any(module.key(row) == module.key(counted_identity) for row in census['processes'])
+    assert any(module.key(row) == module.key(original_reference) for row in census['processes'])
+    for child in (controlled, unregistered):
+        child.terminate()
+        child.wait(timeout=5)
+    short_children = []
+    for _ in range(64):
+        with sampler.lock:
+            child = subprocess.Popen([control_program, '0'], env=environment)
+            bound = sampler.control(child.pid)
+        assert child.wait(timeout=5) == 0
+        short_children.append(dict(pid=child.pid, actualBirthIdentity=bound, exit=child.returncode))
+    driver.save(report / 'actual-measurement-control-census.json', dict(
+        originalReference=original_reference, controlledChild=control_identity, sameProgramUnregisteredChild=counted_identity,
+        controlledProgram=str(control_program), controlledProgramSHA256=driver.digest(control_program),
+        actualCensus=census, actualShortLivedChildren=short_children,
+        exclusionUsesExactPidAndKernelBirthNotExecutablePath=True, originalProductCountersAndNativeObserverUnchanged=True))
     steady = sampler.measure('actual-native-reference-and-gui')
     original_group = module.native.group(gui, sampler.observer['resourceCoalition'])
     assert original_group['readErrors'] == []
@@ -110,6 +144,10 @@ except BaseException as error:
     out.update(exit=1, errorClass=type(error).__name__, error=str(error))
     raise
 finally:
+    for child in measurement_children:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=5)
     if sampler is not None:
         sampler.stop.set()
         sampler.thread.join(timeout=15)

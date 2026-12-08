@@ -1,6 +1,7 @@
 """Run three matched installed-package resource comparisons on one disposable Mac."""
 import ast
 import base64
+from contextlib import nullcontext
 import datetime
 import hashlib
 import http.client
@@ -83,10 +84,13 @@ class Commands:
         self.count += 1
         label = '%04d-%s' % (self.count, name)
         started = time.monotonic()
-        child = subprocess.Popen(list(map(str, args)), env=env or self.environment, cwd=cwd,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if sampler:
-            sampler.control(child.pid)
+        # Publish a measurement child's PID/birth before any sampler census
+        # can classify it as an owned product process.
+        with sampler.lock if sampler is not None else nullcontext():
+            child = subprocess.Popen(list(map(str, args)), env=env or self.environment, cwd=cwd,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if sampler:
+                sampler.control(child.pid)
         try:
             stdout, stderr = child.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
