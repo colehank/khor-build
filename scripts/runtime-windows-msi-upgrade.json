@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
+  "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
+  "trackedFiles": 3576,
+  "producerRun": 47960574949,
+  "producerBuilder": "29fb23bbace0b41cf50d0782d3e751daf7f7c675",
+  "producerSnapshot": "9cfac9590263933752010efb72753a68aa60aef4",
+  "packageBuildSource": "560958da35d196e29a1176bcd473c7951ab10bb6",
+  "artifact": {
+    "id": 16137318498,
+    "name": "windows-package-installed-test-package",
+    "bytes": 365759583,
+    "sha256": "ef87e8ad3d1d38922060172c3dcecaf710d38cb0dda0d72f7c123b9f37e5bd21"
+  },
+  "members": [
+    {
+      "name": "desktop-product/khor-windows-x86_64.msi",
+      "bytes": 361791488,
+      "sha256": "3fa735a4b3d7c6aa0e8cf3930340868ca4b22c346da1a0c834c8df37982b7b57"
+    },
+    {
+      "name": "desktop-product/receipt.json",
+      "bytes": 1099,
+      "sha256": "546b3a892682895d64ee5fe7057d4b45abbaccab6787330e757a11d13e821160"
+    },
+    {
+      "name": "target/x86_64-pc-windows-msvc/release/acp-stub.exe",
+      "bytes": 3966464,
+      "sha256": "3efb245ff031f8091679552b8cc3c01f482a2bf386b78badc0c2c540c7186b99"
+    }
+  ],
+  "baselineTag": "v0.2.0-rc.35",
+  "baselineSource": "8b70a1e9935952ba594dcb8faf83f772cc3cc2b8",
+  "baselineAssets": [
+    {
+      "name": "khor-windows-x86_64.msi",
+      "bytes": 198270976,
+      "sha256": "be0b2ebe7eaf0eb1d77f58b60e240e59ebd76b3d01d84cab78f19bc237f73e5a",
+      "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-windows-x86_64.msi",
+      "assetId": 798841727
+    },
+    {
+      "name": "khor-windows-x86_64.msi.sig",
+      "bytes": 441,
+      "sha256": "20fab4344727fbe8736bbc48b1a3f801e80d6cf36205784c39064db865b371c6",
+      "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-windows-x86_64.msi.sig",
+      "assetId": 798843522
+    }
+  ],
+  "canonicalSourceSHA256": {
+    "scripts/check-desktop-installer.py": "68ddc67e7c383294ea1b099968ddf3829b1651271c0e154f2345fde01fae9c31",
+    "apps/gui/scripts/check-windows-installed.mjs": "603856b1948d2c22b88d34f6ccf45833c3df391fb2dab11cd986f924685bae74",
+    "scripts/release_manifest.py": "61309e2e241a1eef4c7586ca000b7e41ffed44cf62b807e43cd08d0d56c66c91"
+  },
+  "requiredScenarioKeys": [
+    "installed_system_text_and_remote_file_handoff",
+    "installed_acp_conversation",
+    "installed_powershell_commands",
+    "installed_powershell_interaction",
+    "installed_terminal_roundtrip",
+    "installed_paired_node_terminal",
+    "installed_terminal_attachment_paths",
+    "installed_paired_node_attachment",
+    "installed_native_file_drag",
+    "installed_native_caption",
+    "installed_workspace_preview",
+    "installed_browser_lifecycle",
+    "installed_browser_borrowed_loopback"
+  ],
+  "minimumDiskBytes": 16106127360,
+  "minimumMemoryBytes": 2147483648,
+  "npmTimeoutSeconds": 900,
+  "installerTimeoutSeconds": 1800,
+  "noProductBuild": true,
+  "livePtyAcrossUpgradeQualified": false,
+  "automaticRollbackQualified": false,
+  "actualInstalledFileOpenBusyQualified": false,
+  "formalSignedCandidateQualified": false,
+  "wholeGoalComplete": false
+}

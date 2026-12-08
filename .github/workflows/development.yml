@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit, windows-msi-upgrade]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -99,6 +99,23 @@ jobs:
           GOMAXPROCS=2 go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           cd control
           "$(go env GOPATH)/bin/actionlint" -shellcheck='' .github/workflows/development.yml
+      - name: Validate the frozen MSI replay controls
+        if: inputs.task == 'windows-msi-upgrade'
+        run: |
+          python3 - <<'PYTHON'
+          import ast, json
+          from pathlib import Path
+          root = Path("control/scripts")
+          ast.parse((root / "runtime-windows-msi-upgrade.py").read_text(), feature_version=(3, 8))
+          config = json.loads((root / "runtime-windows-msi-upgrade.json").read_text())
+          assert config["source"] == "6e528fce85fd156126592f74e729da377c5e7b0d"
+          assert config["tree"] == "3a2b7b42964548cfa183f5ef059b72f80123b7b0"
+          assert config["producerRun"] == 47960574949
+          assert config["artifact"]["id"] == 16137318498
+          assert len(config["requiredScenarioKeys"]) == 13 and config["noProductBuild"]
+          assert not config["livePtyAcrossUpgradeQualified"] and not config["automaticRollbackQualified"]
+          assert not config["actualInstalledFileOpenBusyQualified"] and not config["formalSignedCandidateQualified"]
+          PYTHON
       - name: Prepare source and trusted control scripts
         env:
           SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
@@ -193,7 +210,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition' && inputs.task != 'runtime-task-census-unit'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition' && inputs.task != 'runtime-task-census-unit' && inputs.task != 'windows-msi-upgrade'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -282,6 +299,54 @@ jobs:
           path: ${{ runner.temp }}/dev-lab
           if-no-files-found: error
           retention-days: 3
+
+  windows-msi-upgrade:
+    if: inputs.task == 'windows-msi-upgrade'
+    needs: prepare
+    runs-on: windows-2022
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 60
+    concurrency:
+      group: runtime-architecture-hosted-windows
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - name: Replay the frozen MSI through the complete original upgrade gate
+        shell: pwsh
+        env:
+          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
+          UPGRADE_PRIVATE: ${{ runner.temp }}/runtime-windows-msi-upgrade-private
+          REPORT_DIR: ${{ runner.temp }}/runtime-windows-msi-upgrade-evidence
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+          ARTIFACT_READ_TOKEN: ${{ github.token }}
+        run: |
+          python -B -S "$env:SOURCE_PACKAGE/runtime-windows-msi-upgrade.py"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-windows-msi-upgrade-evidence
+          path: ${{ runner.temp }}/runtime-windows-msi-upgrade-evidence
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-windows-msi-upgrade-official-baseline-inputs
+          path: ${{ runner.temp }}/runtime-windows-msi-upgrade-private/baseline
+          if-no-files-found: warn
+          retention-days: 7
 
   windows-installed:
     if: inputs.task == 'windows-installed'
@@ -490,7 +555,7 @@ jobs:
           if-no-files-found: warn
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit]
+    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit, windows-msi-upgrade]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
