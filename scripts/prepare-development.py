@@ -38,6 +38,6 @@ subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "update-ref", 
 subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "symbolic-ref", "HEAD", "refs/heads/source"], check=True)
 # checkout's auth header belongs to its working repository; clone --bare does not copy it.
 subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "remote", "remove", "origin"], check=True)
-for name in ["native.sh", "development.sh", "package-lab.py", "update-lab.py", "cli-update-lab.py", "worker-storage.py", "mac-installed.sh", "mac-package-recheck.py", "mac-installer-before-permissions.py", "mac-resource-observer.py", "mac-resource-probe.py", "mac-resource-api.json", "mac-resource-sample.py", "mac-resource-matrix.py", "mac-resource-matrix.json", "mac-resource-matrix-admission.json", "mac-resource-sampler-check.py"]:
+for name in ["native.sh", "development.sh", "package-lab.py", "update-lab.py", "cli-update-lab.py", "worker-storage.py", "mac-installed.sh", "mac-package-recheck.py", "mac-installer-before-permissions.py", "mac-resource-observer.py", "mac-resource-probe.py", "mac-resource-api.json", "mac-resource-sample.py", "mac-resource-matrix.py", "mac-resource-matrix.json", "mac-resource-matrix-admission.json", "mac-resource-sampler-check.py", "runtime-mac-transition.py", "runtime-mac-live-transition.py", "runtime-mac-live-transition-origin.json", "runtime-mac-transition.json"]:
     shutil.copyfile(Path(__file__).with_name(name), output / name)
 (output / "source.json").write_text(json.dumps(info, indent=2) + "\n")

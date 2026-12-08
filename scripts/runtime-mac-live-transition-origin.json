@@ -1,0 +1,170 @@
+{
+  "originalSourcePath": "/Volumes/disk0/Khor/evidence/runtime-architecture/20261129-node-server/signed-live-transition.py",
+  "originalSHA256": "62981ea58f04234232311c32345639c1f5cf78e2948a84864c4c9779970cfb1e",
+  "derivedSHA256": "f463611072f390957ffaee09963adf8dc63d64c3fffbb2b0c896a2b4f29e60df",
+  "exactInverseRestoresOriginal": true,
+  "replacements": [
+    {
+      "before": "import base64\n",
+      "after": "import base64\nimport ctypes\nimport platform\n",
+      "count": 1
+    },
+    {
+      "before": "fixture = Path(__file__).resolve().parent",
+      "after": "fixture = Path(os.environ[\"KHOR_TRANSITION_SOURCE\"]).resolve() / \"scripts\"\nassert platform.system() == \"Darwin\"\nasset_platform = \"khor-macos-\" + {\"x86_64\": \"x86_64\", \"arm64\": \"arm64\"}[platform.machine()]\nassert os.environ[\"KHOR_LAB_FAILED_BOOT\"] == \"1\"\nprivate_secrets = set()",
+      "count": 1
+    },
+    {
+      "before": "address = headless[\"ISOLATED_ADDRESS\"]\nassert os.getpid() == 1 and Path(\"/proc/self\").resolve().name == \"1\"\nassert {name for _, name in socket.if_nameindex()} == {\"lo\"}\nsubprocess.run([\"ip\", \"address\", \"add\", address + \"/32\", \"dev\", \"lo\"], check=True, timeout=5)",
+      "after": "address = \"127.0.0.1\"",
+      "count": 1
+    },
+    {
+      "before": "def proc_start(pid):\n    stat = Path(f\"/proc/{pid}/stat\").read_text().rsplit(\")\", 1)[1].split()\n    assert stat[0] != \"Z\"\n    return stat[19]\n",
+      "after": "def proc_start(pid):\n    value = subprocess.check_output([\"/bin/ps\", \"-p\", str(pid), \"-o\", \"lstart=,stat=\"], text=True, timeout=3).strip()\n    assert value and not value.split()[-1].startswith(\"Z\")\n    return \" \".join(value.split()[:-1])\n\n\nlibproc = ctypes.CDLL(\"/usr/lib/libproc.dylib\", use_errno=True)\nlibproc.proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]\nlibproc.proc_pidpath.restype = ctypes.c_int\n\n\ndef proc_path(pid):\n    buffer = ctypes.create_string_buffer(4096)\n    assert libproc.proc_pidpath(pid, buffer, len(buffer)) > 0, (pid, ctypes.get_errno())\n    result = Path(os.fsdecode(buffer.value))\n    assert result.is_file(), result\n    return result\n",
+      "count": 1
+    },
+    {
+      "before": "    runtime = scratch / \"runtime\"\n",
+      "after": "    runtime = scratch / \"runtime\"\n    temporary = scratch / \"tmp\"\n    temporary.mkdir(mode=0o700)\n",
+      "count": 1
+    },
+    {
+      "before": "\"HOME\": str(home), \"PATH\": os.defpath, \"LC_ALL\": \"C\", \"KHOR_RUNTIME_DIR\": str(runtime),",
+      "after": "\"HOME\": str(home), \"PATH\": os.defpath, \"LC_ALL\": \"C\", \"KHOR_RUNTIME_DIR\": str(runtime),\n        \"TMPDIR\": str(temporary), \"KHOR_BIND_IP\": \"127.0.0.1\",",
+      "count": 1
+    },
+    {
+      "before": "bundle / \"khor-linux-x86_64.gz\"",
+      "after": "bundle / (asset_platform + \".gz\")",
+      "count": 1
+    },
+    {
+      "before": "runtime.glob(\"cli/*/khor-linux-x86_64/update.json\")",
+      "after": "runtime.glob(\"cli/*/\" + asset_platform + \"/update.json\")",
+      "count": 1
+    },
+    {
+      "before": "endpoint = json.loads((store / \"endpoint.json\").read_text())",
+      "after": "endpoint = json.loads((store / \"endpoint.json\").read_text())\n                if endpoint.get(\"ipc_cookie\"): private_secrets.add(endpoint[\"ipc_cookie\"])",
+      "count": 1
+    },
+    {
+      "before": "resident = Path(os.readlink(f\"/proc/{pid}/exe\"))",
+      "after": "resident = proc_path(pid)",
+      "count": 1
+    },
+    {
+      "before": "identity.append((pid, proc_start(pid), str(Path(os.readlink(f\"/proc/{pid}/exe\")))))",
+      "after": "image = proc_path(pid)\n            identity.append((pid, proc_start(pid), str(image), digest(image)))",
+      "count": 1
+    },
+    {
+      "before": "return Browser(f\"http://{url.netloc}\", urllib.parse.parse_qs(url.query)[\"k\"][0])",
+      "after": "key = urllib.parse.parse_qs(url.query)[\"k\"][0]\n        private_secrets.add(key)\n        return Browser(f\"http://{url.netloc}\", key)",
+      "count": 1
+    },
+    {
+      "before": "    install(initial, \"initial\")\n",
+      "after": "    def extra_sessions(client, label):\n        terminal = client.api(\"open_shell\", machine=\"\", cwd=str(home), command=\"\", title=\"Fresh \" + label,\n                              token=\"transition-fresh-shell-\" + label)\n        with client.attach(terminal) as view:\n            client.echo(view, \"Fresh\" + label)\n        command = scratch / (\"fresh-\" + label + \"-provider\")\n        command.write_text(\"#!/bin/sh\\nexec \" + shlex.quote(str(agent)) + \" --extended --unique-session\\n\")\n        command.chmod(0o700)\n        dialog = cli(\"open\", \"--gui\", \"--title\", \"Fresh ACP \" + label, \"--\", str(command))\n        result = dict(label=label, terminal=terminal, dialog=dialog, terminal_host=host_info(terminal),\n                      generation=generation(terminal), dialog_host=host_info(dialog))\n        if label == \"candidate\":\n            assert Path(result[\"terminal_host\"][0][2]).name == \"khor-session-host\"\n            assert Path(result[\"dialog_host\"][0][2]).name == \"khor-session-host\"\n        result[\"approval\"] = pending(client, chat(client, dialog), \"fresh-\" + label)\n        return result\n\n    def continue_extra(client, item, label):\n        assert host_info(item[\"terminal\"]) == item[\"terminal_host\"]\n        assert generation(item[\"terminal\"]) == item[\"generation\"]\n        assert host_info(item[\"dialog\"]) == item[\"dialog_host\"]\n        with client.attach(item[\"terminal\"]) as view:\n            client.echo(view, \"FreshRetained\" + label)\n        finish(client, chat(client, item[\"dialog\"]), item[\"approval\"])\n        item[\"approval\"] = None\n\n    def close_extra(client, item):\n        client.api(\"close_session\", id=item[\"dialog\"])\n        client.api(\"close_session\", id=item[\"terminal\"])\n\n    install(initial, \"initial\")\n",
+      "count": 1
+    },
+    {
+      "before": "            approval = pending(web, conversation, \"return\")\n",
+      "after": "            approval = pending(web, conversation, \"return\")\n            candidate_extra = extra_sessions(web, \"candidate\")\n",
+      "count": 1
+    },
+    {
+      "before": "            conversation = chat(web, acp)\n            finish(web, conversation, approval)\n            result = {\n",
+      "after": "            conversation = chat(web, acp)\n            finish(web, conversation, approval)\n            continue_extra(web, candidate_extra, \"Returned\")\n            returned_extra = extra_sessions(web, \"returned\")\n            continue_extra(web, returned_extra, \"FreshReturned\")\n            close_extra(web, returned_extra)\n            result = {\n",
+      "count": 1
+    },
+    {
+      "before": "                approval = pending(web, conversation, \"failed-boot\")\n",
+      "after": "                approval = pending(web, conversation, \"failed-boot\")\n                candidate_extra[\"approval\"] = pending(web, chat(web, candidate_extra[\"dialog\"]), \"candidate-failed-boot\")\n",
+      "count": 1
+    },
+    {
+      "before": "                finish(web, conversation, approval)\n                result.update(automatic_rollback=True, failed_upgrade=identity(upgrade),\n",
+      "after": "                finish(web, conversation, approval)\n                continue_extra(web, candidate_extra, \"AutomaticRollback\")\n                result.update(automatic_rollback=True, failed_upgrade=identity(upgrade),\n",
+      "count": 1
+    },
+    {
+      "before": "            web.api(\"chat_leave\", **conversation)\n",
+      "after": "            result.update(actualPreviousOfficialReleaseAndFixtureTrustedCandidate=True, formalSignedCandidateQualified=False,\n                          freshCandidateHostSurvivesOldCollectorAndRollback=True, candidateFreshSessions=candidate_extra,\n                          rollbackVersionCreatesNewPtyAndAcp=True)\n            close_extra(web, candidate_extra)\n            web.api(\"chat_leave\", **conversation)\n",
+      "count": 1
+    },
+    {
+      "before": "        finally:\n            if keeper.poll() is None:\n",
+      "after": "        finally:\n            (output / \"private-redactions.json\").write_text(json.dumps(sorted(private_secrets)))\n            if keeper.poll() is None:\n",
+      "count": 1
+    },
+    {
+      "before": "private_secrets = set()",
+      "after": "private_secrets = set()\ntracked_owners = {}",
+      "count": 1
+    },
+    {
+      "before": "    return \" \".join(value.split()[:-1])",
+      "after": "    birth = \" \".join(value.split()[:-1])\n    tracked_owners[pid] = birth\n    return birth",
+      "count": 1
+    },
+    {
+      "before": "        finally:\n            (output / \"private-redactions.json\").write_text(json.dumps(sorted(private_secrets)))\n            if keeper.poll() is None:\n",
+      "after": "        finally:\n            (output / \"private-redactions.json\").write_text(json.dumps(sorted(private_secrets)))\n            if program.is_file():\n                try:\n                    stopped = subprocess.run([str(program), \"quit\"], env=env, cwd=home,\n                        capture_output=True, text=True, timeout=30)\n                    (output / \"owned-quit.log\").write_text(stopped.stdout + stopped.stderr)\n                except subprocess.TimeoutExpired:\n                    (output / \"owned-quit.log\").write_text(\"Owned fixture quit exceeded 30 seconds\\n\")\n            if keeper.poll() is None:\n",
+      "count": 1
+    },
+    {
+      "before": "                    keeper.kill()\n                    keeper.wait()\n",
+      "after": "                    keeper.kill()\n                    keeper.wait()\n            for row in subprocess.check_output([\"/bin/ps\", \"-axo\", \"pid=,command=\"], text=True).splitlines():\n                fields = row.strip().split(None, 1)\n                if len(fields) == 2 and fields[1].startswith(str(scratch) + \"/\"):\n                    try:\n                        proc_start(int(fields[0]))\n                    except (AssertionError, subprocess.SubprocessError):\n                        pass\n            def same_owned(pid, birth):\n                value = subprocess.run([\"/bin/ps\", \"-p\", str(pid), \"-o\", \"lstart=,stat=\"],\n                    text=True, capture_output=True, timeout=3).stdout.strip().split()\n                return bool(value and not value[-1].startswith(\"Z\") and \" \".join(value[:-1]) == birth)\n            for pid, birth in tracked_owners.items():\n                if same_owned(pid, birth):\n                    try: os.kill(pid, 15)\n                    except ProcessLookupError: pass\n            deadline = __import__(\"time\").monotonic() + 10\n            while any(same_owned(pid, birth) for pid, birth in tracked_owners.items()) and __import__(\"time\").monotonic() < deadline:\n                __import__(\"time\").sleep(.1)\n            for pid, birth in tracked_owners.items():\n                if same_owned(pid, birth):\n                    try: os.kill(pid, 9)\n                    except ProcessLookupError: pass\n",
+      "count": 1
+    },
+    {
+      "before": "import platform\n",
+      "after": "import platform\nimport time\n",
+      "count": 1
+    },
+    {
+      "before": "    tracked_owners[pid] = birth\n",
+      "after": "    assert pid not in tracked_owners or tracked_owners[pid] == birth, \"Owned PID was reused\"\n    tracked_owners[pid] = birth\n",
+      "count": 1
+    },
+    {
+      "before": "            image = proc_path(pid)\n",
+      "after": "            image = proc_path(pid)\n            if key == \"host_pid\":\n                assert scratch in image.parents\n            else:\n                assert int(subprocess.check_output([\"/bin/ps\", \"-p\", str(pid), \"-o\", \"ppid=\"], text=True, timeout=3)) == record[\"host_pid\"]\n",
+      "count": 1
+    },
+    {
+      "before": "__import__(\"time\").monotonic()",
+      "after": "time.monotonic()",
+      "count": 2
+    },
+    {
+      "before": "__import__(\"time\").sleep(.1)",
+      "after": "time.sleep(.1)",
+      "count": 1
+    },
+    {
+      "before": "\"TMPDIR\": str(temporary), \"KHOR_BIND_IP\": \"127.0.0.1\",",
+      "after": "\"TMPDIR\": str(temporary), \"KHOR_BIND_IP\": \"127.0.0.1\", \"KHOR_HOME\": str(home),",
+      "count": 1
+    },
+    {
+      "before": "        record = json.loads(path.read_text())\n        identity = []",
+      "after": "        record = json.loads(path.read_text())\n        for name, value in record.items():\n            if isinstance(value, str) and any(word in name.lower() for word in (\"cookie\", \"secret\", \"token\", \"key\")):\n                private_secrets.add(value)\n        identity = []",
+      "count": 1
+    },
+    {
+      "before": "                if same_owned(pid, birth):\n                    try: os.kill(pid, 9)\n                    except ProcessLookupError: pass\n",
+      "after": "                if same_owned(pid, birth):\n                    try: os.kill(pid, 9)\n                    except ProcessLookupError: pass\n            deadline = time.monotonic() + 10\n            while any(same_owned(pid, birth) for pid, birth in tracked_owners.items()) and time.monotonic() < deadline:\n                time.sleep(.1)\n            remaining = [pid for pid, birth in tracked_owners.items() if same_owned(pid, birth)]\n            (output / \"owned-cleanup.json\").write_text(json.dumps(dict(remaining=remaining, onlyPidBirthChecked=True)))\n            assert not remaining, remaining\n",
+      "count": 1
+    }
+  ],
+  "originalPtyHeartbeatHostAndChildPidGenerationPendingAcpAndDefaultRollbackBusinessAssertionsKept": true,
+  "darwinProcessIdentityAndLoopbackAndMacAssetAdapterOnly": true,
+  "addedActualFreshCandidateAndRollbackVersionSessionsAndOccupiedImageChecks": true,
+  "singleUseFixtureTrustCandidateNotFormalSignedCandidate": true,
+  "sourceAST38OnlyNotAProductRun": true,
+  "onlyDarwinOwnedPidAndBirthCleanupAddedInsteadOfLinuxNamespaceExit": true,
+  "ownedChildParentAndKernelExecutablePathsAndBirthRequired": true
+}

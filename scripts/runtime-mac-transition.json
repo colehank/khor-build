@@ -1,0 +1,36 @@
+{
+  "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
+  "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
+  "baselineTag": "v0.2.0-rc.35",
+  "baselineSource": "8b70a1e9935952ba594dcb8faf83f772cc3cc2b8",
+  "candidateTag": "v0.2.0-rc.900002",
+  "candidateBuild": "900002",
+  "originalLinuxDriverSHA256": "62981ea58f04234232311c32345639c1f5cf78e2948a84864c4c9779970cfb1e",
+  "baselineAssets": [
+    {
+      "name": "khor-macos-arm64.gz",
+      "digest": "sha256:4137182dc77864731452410a6dafd20738e3f635245882522308c7d5048d96b2",
+      "size": 71068736,
+      "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-macos-arm64.gz"
+    },
+    {
+      "name": "khor-macos-x86_64.gz",
+      "digest": "sha256:0dda5166f7c61f78b0a2c8dfbef860bc440c97b11abf457023f3dccd607a9ba0",
+      "size": 75290733,
+      "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-macos-x86_64.gz"
+    },
+    {
+      "name": "khor-release.json",
+      "digest": "sha256:fa71f3953a7bff941fa8efc31ee612ff1a9e4d0534cec5e7443bc2737a5930ca",
+      "size": 7997,
+      "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-release.json"
+    },
+    {
+      "name": "khor-release.json.sig",
+      "digest": "sha256:fe62c4b0d8490144e66b0bd83270b8d8af95445cf96cf36d8d02a12ed450eec2",
+      "size": 432,
+      "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-release.json.sig"
+    }
+  ],
+  "formalSignedCandidateQualified": false
+}

@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -103,6 +103,37 @@ jobs:
         env:
           SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
         run: python3 control/scripts/prepare-development.py source "$RUNNER_TEMP/source-package"
+      - name: Validate the Mac transition driver before using a native worker
+        if: inputs.task == 'macos-runtime-transition'
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import ast, hashlib, json
+          from pathlib import Path
+          root = Path('control/scripts')
+          for name in ('runtime-mac-transition.py', 'runtime-mac-live-transition.py'):
+              ast.parse((root / name).read_text(), feature_version=(3, 8))
+          proof = json.loads((root / 'runtime-mac-live-transition-origin.json').read_text())
+          config = json.loads((root / 'runtime-mac-transition.json').read_text())
+          derived = (root / 'runtime-mac-live-transition.py').read_text()
+          assert hashlib.sha256(derived.encode()).hexdigest() == proof['derivedSHA256']
+          restored = derived
+          for patch in reversed(proof['replacements']):
+              assert restored.count(patch['after']) == patch['count']
+              restored = restored.replace(patch['after'], patch['before'])
+          assert hashlib.sha256(restored.encode()).hexdigest() == proof['originalSHA256'] == config['originalLinuxDriverSHA256']
+          def functions(text):
+              return {n.name: ast.dump(n, include_attributes=False) for n in ast.walk(ast.parse(text)) if isinstance(n, ast.FunctionDef)}
+          before, after = functions(restored), functions(derived)
+          for name in ('identity', 'cli', 'generation', 'wait_tick', 'chat', 'wait_frame', 'pending', 'finish'):
+              assert before[name] == after[name], name
+          assert config['source'] == '6e528fce85fd156126592f74e729da377c5e7b0d'
+          assert config['tree'] == '3a2b7b42964548cfa183f5ef059b72f80123b7b0'
+          assert not config['formalSignedCandidateQualified']
+          PYTHON
+          GOMAXPROCS=2 go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          cd control
+          "$(go env GOPATH)/bin/actionlint" -shellcheck='' .github/workflows/development.yml
       - name: Prepare the portable check checkout
         if: inputs.task == 'fast'
         run: |
@@ -162,7 +193,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -356,8 +387,81 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  macos-runtime-transition:
+    if: inputs.task == 'macos-runtime-transition'
+    needs: prepare
+    runs-on: macos-15-intel
+    timeout-minutes: 300
+    permissions: {}
+    env:
+      CARGO_BUILD_JOBS: '1'
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.14
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - name: Identify the source lockfile
+        id: cache
+        run: |
+          set -euo pipefail
+          value=$(git --git-dir="$RUNNER_TEMP/source-package/source.git" rev-parse HEAD:Cargo.lock)
+          [[ "$value" =~ ^[0-9a-f]{40}$ ]]
+          echo "lock=$value" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/khor-builder/target
+          key: runtime-transition-v1-${{ runner.os }}-${{ runner.arch }}-rust195-release-${{ steps.cache.outputs.lock }}-${{ inputs.snapshot_sha }}
+          restore-keys: |
+            runtime-transition-v1-${{ runner.os }}-${{ runner.arch }}-rust195-release-${{ steps.cache.outputs.lock }}-
+            runtime-native-v1-${{ runner.os }}-${{ runner.arch }}-rust195-debug0-${{ steps.cache.outputs.lock }}-
+      - name: Run the isolated native transition
+        env:
+          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+          REPORT_DIR: ${{ runner.temp }}/runtime-transition-evidence
+        run: |
+          set -euo pipefail
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/khor-builder/target"
+          export TRANSITION_SOURCE="$RUNNER_TEMP/khor-builder/work/khor"
+          export TRANSITION_PRIVATE="$RUNNER_TEMP/runtime-transition-private"
+          mkdir -p "$RUNNER_TEMP/khor-builder/work" "$CARGO_TARGET_DIR"
+          git clone --no-hardlinks "$SOURCE_PACKAGE/source.git" "$TRANSITION_SOURCE"
+          git -C "$TRANSITION_SOURCE" remote remove origin
+          cd "$TRANSITION_SOURCE"
+          python3 -B -S "$SOURCE_PACKAGE/runtime-mac-transition.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-mac-transition-evidence
+          path: ${{ runner.temp }}/runtime-transition-evidence
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-mac-transition-fixture-physical-inputs-not-release
+          path: ${{ runner.temp }}/runtime-transition-private/physical
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: warn
+
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check]
+    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
