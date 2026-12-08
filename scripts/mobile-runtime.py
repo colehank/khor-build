@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 
+from mobile_checkpoints import barrier
+
 source = Path(sys.argv[1]).resolve(strict=True)
 report = Path(sys.argv[2]).resolve(strict=True)
 package = Path(os.environ["SOURCE_PACKAGE"]).resolve(strict=True)
@@ -102,7 +104,9 @@ try:
         "homebrewMakeJobs": environment["HOMEBREW_MAKE_JOBS"]}, indent=2) + "\n")
     # Warm the original generator with the same frontend command used by the SDK
     # gate. hot.prepare retains its own original 1800-second generator budget.
+    barrier(report, identity, results, "bootstrap")
     run("frontend-build", ["npm", "run", "build", "--prefix", "apps/gui"])
+    barrier(report, identity, results, "frontend")
     run("original-simulator-runtime", [sys.executable, "scripts/khor_lab/ios_probe.py",
                                       "runtime", "--report", str(report / "ios")])
     receipt = json.loads((report / "ios/ios.json").read_text())

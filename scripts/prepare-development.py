@@ -40,4 +40,6 @@ subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "symbolic-ref"
 subprocess.run(["git", "--git-dir=" + str(output / "source.git"), "remote", "remove", "origin"], check=True)
 for name in ["native.sh", "development.sh", "package-lab.py", "update-lab.py", "cli-update-lab.py", "worker-storage.py", "windows-native-owner.py", "windows_pe.py", "windows_stage_common.py", "windows-stage-source.py", "windows-shared-frontend.py", "merge-windows-installed.py", "portable-source-state.py", "mobile-sdk.py", "mobile-runtime.py", "install-xcodegen.py"]:
     shutil.copyfile(Path(__file__).with_name(name), output / name)
+for name in ["mobile_checkpoints.py", "mobile-runtime-supervise.py", "mobile-runtime-checkpoint.py"]:
+    shutil.copyfile(Path(__file__).with_name(name), output / name)
 (output / "source.json").write_text(json.dumps(info, indent=2) + "\n")
