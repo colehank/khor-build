@@ -123,6 +123,19 @@ PYTHON
       exit "$original_exit"
     }
     trap fast_source_exit EXIT
+    if [[ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]]; then
+      # The factory image carries Chrome 151; locked Playwright 1.65 needs a
+      # supported browser. Refresh only the disposable hosted Mac's Chrome.
+      chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+      if [[ -x "$chrome" ]]; then
+        "$chrome" --version > "$REPORT_DIR/hosted-chrome-before.txt"
+      fi
+      (cd apps/gui && node node_modules/playwright-core/cli.js install --force chrome) 2>&1 | tee "$REPORT_DIR/hosted-chrome-install.log"
+      "$chrome" --version > "$REPORT_DIR/hosted-chrome-after.txt"
+      [[ "$(cat "$REPORT_DIR/hosted-chrome-after.txt")" = 'Google Chrome 158.0.8127.107' ]]
+      shasum -a 256 "$chrome" > "$REPORT_DIR/hosted-chrome-executable.sha256"
+      (cd apps/gui && node node_modules/playwright-core/cli.js --version) > "$REPORT_DIR/hosted-playwright-version.txt"
+    fi
     if [[ ! -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]]; then
       (cd apps/gui && node node_modules/playwright-core/cli.js install chrome)
     fi
