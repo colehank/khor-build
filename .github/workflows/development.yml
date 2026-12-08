@@ -84,7 +84,15 @@ jobs:
           assert config['protocol']['warmupSeconds'] == config['protocol']['steadySeconds'] == 60
           assert config['protocol']['peakSampleSeconds'] == 1 and config['protocol']['steadySampleSeconds'] == 5
           assert config['phases'] == ['pure-node', 'node-with-web', 'node-with-gui', 'after-gui-quit', 'original-desktop']
-          assert hashlib.sha256((root / 'mac-resource-observer.py').read_bytes()).hexdigest() == config['originalNativeObserverSHA256']
+          observer = (root / 'mac-resource-observer.py').read_text()
+          assert hashlib.sha256(observer.encode()).hexdigest() == config['nativeObserverSHA256']
+          correction = config['nativeObserverSnapshotCorrection']
+          restored = observer
+          for patch in reversed(correction['patches']):
+              assert restored.count(patch['after']) == 1
+              restored = restored.replace(patch['after'], patch['before'], 1)
+          assert hashlib.sha256(restored.encode()).hexdigest() == correction['originalSHA256'] == config['originalNativeObserverSHA256']
+          assert correction['noCounterClampingOrSubstitution'] and correction['rawValuesAndPidBirthChecksUnchanged']
           assert config['allOriginalLinuxFieldAcceptanceStillRequired'] and config['independentMacPlatformScheduling']
           assert admission['ready'] is (os.environ['MATRIX_TASK'] == 'macos-resource-matrix')
           PYTHON

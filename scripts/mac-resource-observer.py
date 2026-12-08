@@ -103,11 +103,16 @@ def identity(pid):
     coalitions = coalition_ids(pid)
     after = usage(pid)
     assert before.started == after.started > 0
-    assert after.lifetime_peak >= after.footprint
+    # The kernel reads the historical peak before the current ledger balance.
+    # A live process can allocate between those reads; retain both raw values.
+    peak_below_current = after.lifetime_peak < after.footprint
     return dict(pid=pid, startAbstime=int(after.started), executable=path,
                 resourceCoalition=int(coalitions[0]), jetsamCoalition=int(coalitions[1]),
                 physicalFootprintBytes=int(after.footprint), residentBytes=int(after.resident),
-                lifetimePeakBytes=int(after.lifetime_peak), userTimeNs=int(after.user),
+                lifetimePeakBytes=int(after.lifetime_peak),
+                reportedPeakBelowCurrent=peak_below_current,
+                rawV4WhenReportedPeakBelowCurrent=bytes(after).hex() if peak_below_current else None,
+                userTimeNs=int(after.user),
                 systemTimeNs=int(after.system))
 
 

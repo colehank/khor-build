@@ -31,7 +31,7 @@ for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'RUST_MIN_STACK', 'TOKIO_WORKER_THREADS
     environment.pop(name, None)
 commands = driver.Commands(report, environment)
 config = json.loads((package / 'mac-resource-matrix.json').read_text())
-assert driver.digest(package / 'mac-resource-observer.py') == config['originalNativeObserverSHA256']
+assert driver.digest(package / 'mac-resource-observer.py') == config['nativeObserverSHA256']
 identity = json.loads((package / 'source.json').read_text())
 assert identity['snapshot_commit'] == os.environ['EXPECTED_SNAPSHOT']
 assert identity['base_commit'] == config['expectedSource'] and identity['tree'] == config['expectedTree'] and not identity['dirty']

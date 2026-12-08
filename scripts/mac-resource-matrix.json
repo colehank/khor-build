@@ -53,5 +53,23 @@
   "independentMacPlatformScheduling": true,
   "allOriginalLinuxFieldAcceptanceStillRequired": true,
   "existingLegacyArtifactCollectorsAndTheirOriginalGuardsUnchanged": true,
-  "macInputTransferOnlyUsesOriginalFieldLockAndResourceFloors": true
+  "macInputTransferOnlyUsesOriginalFieldLockAndResourceFloors": true,
+  "nativeObserverSHA256": "df2a8ac824bb474d9d37542e54c3f3fdcf09e2f53318297266b9e55265ee2712",
+  "nativeObserverSnapshotCorrection": {
+    "originalSHA256": "5daa63b9ccee1c9255acf8a407de9607b95042847233dc9b72a7e22ccea122f7",
+    "patches": [
+      {
+        "before": "    assert after.lifetime_peak >= after.footprint\n",
+        "after": "    # The kernel reads the historical peak before the current ledger balance.\n    # A live process can allocate between those reads; retain both raw values.\n    peak_below_current = after.lifetime_peak < after.footprint\n"
+      },
+      {
+        "before": "                lifetimePeakBytes=int(after.lifetime_peak), userTimeNs=int(after.user),\n",
+        "after": "                lifetimePeakBytes=int(after.lifetime_peak),\n                reportedPeakBelowCurrent=peak_below_current,\n                rawV4WhenReportedPeakBelowCurrent=bytes(after).hex() if peak_below_current else None,\n                userTimeNs=int(after.user),\n"
+      }
+    ],
+    "actualOriginalNodeCounterRun": 48067667597,
+    "actualOriginalNodeCounterAssessmentSHA256": "577a51f31e455567c69a169f959979a6882a5e94edd1512cf8c1db03a4444df9",
+    "noCounterClampingOrSubstitution": true,
+    "rawValuesAndPidBirthChecksUnchanged": true
+  }
 }

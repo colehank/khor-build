@@ -743,7 +743,7 @@ def main():
     assert admission['candidateZipSHA256'] == config['candidate']['zipSHA256']
     assert re.fullmatch(r'[0-9a-f]{64}', admission['localIndependentAdmissionSHA256'])
     assert config['protocol']['rounds'] == 3 and config['protocol']['warmupSeconds'] == config['protocol']['steadySeconds'] == 60
-    assert digest(package / 'mac-resource-observer.py') == config['originalNativeObserverSHA256']
+    assert digest(package / 'mac-resource-observer.py') == config['nativeObserverSHA256']
     root = private(Path(os.environ['RUNNER_TEMP']) / 'mac-resource-matrix-run')
     report = private(Path(os.environ['RUNNER_TEMP']) / 'mac-resource-matrix-evidence')
     control_home, control_run, control_tmp = [private(root / name) for name in ('control-home', 'control-run', 'control-tmp')]

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "ready": true,
+  "ready": false,
   "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
   "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
   "candidateArtifactId": 16139654140,
@@ -49,5 +49,8 @@
   "priorFieldOrderWasSchedulingOnly": true,
   "actualNativeControlCensusRun": 48054210316,
   "actualNative64ShortControlChildrenAndReferenceAndGuiRetirementIndependentlyVerified": true,
-  "priorOpaqueStartupAssertionRemainsOpen": true
+  "priorOpaqueStartupAssertionRemainsOpen": true,
+  "pendingCorrectedObserverNativeValidation": true,
+  "actualOriginalNodeCounterDiagnosticRun": 48067667597,
+  "actualOriginalNodeCounterAssessmentSHA256": "577a51f31e455567c69a169f959979a6882a5e94edd1512cf8c1db03a4444df9"
 }
