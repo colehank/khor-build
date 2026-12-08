@@ -104,9 +104,12 @@ env = {k:v for k,v in os.environ.items() if not k.startswith(('KHOR_', 'TAURI_SI
                      'RUSTFLAGS','CARGO_ENCODED_RUSTFLAGS','RUSTDOCFLAGS','RUSTC_WRAPPER','RUSTC_WORKSPACE_WRAPPER']}
 for name in ['home', 'runtime', 'tmp']:
     (PRIVATE / name).mkdir(mode=0o700)
+for name in ['user.npmrc', 'global.npmrc']:
+    (PRIVATE / name).touch(mode=0o600, exist_ok=False)
 env.update(HOME=str(PRIVATE/'home'), KHOR_HOME=str(PRIVATE/'home/store'), KHOR_RUNTIME_DIR=str(PRIVATE/'runtime'),
            TMPDIR=str(PRIVATE/'tmp'), KHOR_BUILD_SOURCE=CONFIG['source'], CARGO_BUILD_JOBS='1', CARGO_INCREMENTAL='0',
-           GIT_CONFIG_GLOBAL='/dev/null', npm_config_userconfig='/dev/null', npm_config_globalconfig='/dev/null')
+           GIT_CONFIG_GLOBAL='/dev/null', npm_config_userconfig=str(PRIVATE/'user.npmrc'),
+           npm_config_globalconfig=str(PRIVATE/'global.npmrc'))
 asset_platform = 'khor-macos-' + {'x86_64':'x86_64','arm64':'arm64'}[platform.machine()]
 target = {'x86_64':'x86_64-apple-darwin','arm64':'aarch64-apple-darwin'}[platform.machine()]
 save('environment.json', dict(kernel=platform.platform(), machine=platform.machine(), target=target,
