@@ -64,7 +64,8 @@ try:
     commands.run('sign-only-native-fixture', ['codesign', '--force', '--sign', '-', app])
     reference = subprocess.Popen(['/bin/sleep', '600'], env=environment)
     control_program = root / 'measurement-sleep'
-    __import__('shutil').copy2('/bin/sleep', control_program)
+    __import__('shutil').copyfile('/bin/sleep', control_program)
+    control_program.chmod(0o700)
     assert driver.digest(control_program) == driver.digest('/bin/sleep')
     sampler = module.Sampler(report / 'samples.jsonl', [app, control_program], binary, config['protocol'])
     original_reference = sampler.register('reference', reference.pid)
