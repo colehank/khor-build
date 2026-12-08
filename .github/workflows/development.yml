@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -60,6 +60,33 @@ jobs:
           config = json.loads(Path('control/scripts/mac-resource-api.json').read_text())
           assert (config['rusageVersion'], config['coalitionInfoFlavor'], config['coalitionInfoBytes']) == (4, 20, 40)
           assert config['probe']['realWebKitJavaScriptRequired'] and not config['fullMacMatrix']['qualified']
+          PYTHON
+          GOMAXPROCS=2 go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          cd control
+          "$(go env GOPATH)/bin/actionlint" -shellcheck='' .github/workflows/development.yml
+      - name: Validate the complete Mac matrix without running product code
+        if: inputs.task == 'macos-resource-matrix' || inputs.task == 'macos-resource-matrix-check' || inputs.task == 'macos-resource-sampler-check'
+        env:
+          MATRIX_TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import ast, hashlib, json, os
+          from pathlib import Path
+          root = Path('control/scripts')
+          for name in ('mac-resource-matrix.py', 'mac-resource-sample.py', 'mac-resource-sampler-check.py'):
+              ast.parse((root / name).read_text(), feature_version=(3, 8))
+          config = json.loads((root / 'mac-resource-matrix.json').read_text())
+          admission = json.loads((root / 'mac-resource-matrix-admission.json').read_text())
+          assert config['expectedSource'] == admission['source'] == '6e528fce85fd156126592f74e729da377c5e7b0d'
+          assert config['expectedTree'] == admission['tree'] == '3a2b7b42964548cfa183f5ef059b72f80123b7b0'
+          assert config['protocol']['rounds'] == 3
+          assert config['protocol']['warmupSeconds'] == config['protocol']['steadySeconds'] == 60
+          assert config['protocol']['peakSampleSeconds'] == 1 and config['protocol']['steadySampleSeconds'] == 5
+          assert config['phases'] == ['pure-node', 'node-with-web', 'node-with-gui', 'after-gui-quit', 'original-desktop']
+          assert hashlib.sha256((root / 'mac-resource-observer.py').read_bytes()).hexdigest() == config['originalNativeObserverSHA256']
+          assert config['candidate']['largeArchiveOriginalFieldGateStillRequired']
+          assert admission['ready'] is (os.environ['MATRIX_TASK'] == 'macos-resource-matrix')
           PYTHON
           GOMAXPROCS=2 go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           cd control
@@ -127,7 +154,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -322,7 +349,7 @@ jobs:
           retention-days: 7
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe]
+    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -506,5 +533,61 @@ jobs:
         with:
           name: macos-resource-observer-receipts
           path: ${{ runner.temp }}/mac-resource-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+  macos-resource-matrix:
+    if: inputs.task == 'macos-resource-matrix'
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    concurrency:
+      group: runtime-architecture-hosted-macos-resource
+      cancel-in-progress: false
+    env:
+      CARGO_BUILD_JOBS: '1'
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - name: Compare actual installed desktop resources in all three rounds
+        env:
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "$RUNNER_TEMP/source-package/mac-resource-matrix.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: macos-resource-matrix-receipts
+          path: ${{ runner.temp }}/mac-resource-matrix-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+  macos-resource-sampler-check:
+    if: inputs.task == 'macos-resource-sampler-check'
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions: {}
+    concurrency:
+      group: runtime-architecture-hosted-macos-resource
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - name: Check native matrix sampling with an independent reference and real WebKit
+        env:
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+        run: python3 "$RUNNER_TEMP/source-package/mac-resource-sampler-check.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: macos-resource-matrix-sampler-receipts
+          path: ${{ runner.temp }}/mac-matrix-sampler-evidence/
           if-no-files-found: error
           retention-days: 7
