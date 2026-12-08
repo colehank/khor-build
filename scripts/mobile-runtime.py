@@ -108,6 +108,54 @@ try:
         "xcodegen": output("xcodegen", "--version"), "cocoapods": output("pod", "--version"),
         "libimobiledevice": output("idevicesyslog", "--version"),
         "homebrewMakeJobs": environment["HOMEBREW_MAKE_JOBS"]}, indent=2) + "\n")
+    # Start the dedicated device's OS migration while the original frontend
+    # builds. The original probe still selects this device and checks bootstatus
+    # under its own unchanged 180-second deadline before installing the app.
+    simulator_boot_preparation = r'''
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+assert os.environ["RUNNER_ENVIRONMENT"] == "github-hosted" and sys.platform == "darwin"
+assert Path(os.environ["HOSTED_BUILDER_ROOT"]).resolve() / "home" == Path.home().resolve()
+sys.path.insert(0, str(Path.cwd() / "scripts"))
+from khor_lab.ios_probe import dedicated_simulator
+
+started = time.monotonic()
+udid = dedicated_simulator()
+def device():
+    rows = json.loads(subprocess.check_output(
+        ["xcrun", "simctl", "list", "devices", "available", "--json"],
+        text=True, timeout=120))["devices"]
+    selected, = [(runtime, row) for runtime, entries in rows.items() for row in entries
+                 if row["udid"] == udid]
+    assert ".iOS-" in selected[0] and selected[1]["name"] == "Khor Developer Lab"
+    assert selected[1].get("isAvailable") is True
+    return selected
+runtime, before = device()
+command = ["xcrun", "simctl", "boot", udid]
+requested = before["state"] != "Booted"
+if requested:
+    subprocess.run(command, check=True, timeout=120)
+after_runtime, after = device()
+assert runtime == after_runtime and before["udid"] == after["udid"]
+receipt = dict(runId=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+    parentPid=os.getppid(), simulator=udid, runtime=runtime, before=before, after=after,
+    originalSelection="khor_lab.ios_probe.dedicated_simulator",
+    originalProbeSHA256=hashlib.sha256(Path("scripts/khor_lab/ios_probe.py").read_bytes()).hexdigest(),
+    bootRequested=requested, command=command if requested else None,
+    elapsedSeconds=time.monotonic()-started, originalBootCommandTimeoutSeconds=120,
+    bootRequestOnlyNoReadinessOrApplicationClaim=True, wholeGoalComplete=False)
+with Path(sys.argv[1]).open("x") as stream:
+    json.dump(receipt, stream, indent=2)
+    stream.write("\n")
+'''
+    run("simulator-boot-preparation", [sys.executable, "-c", simulator_boot_preparation,
+                                      str(report / "simulator-boot-preparation.json")], 180)
     # Warm the original generator with the same frontend command used by the SDK
     # gate. hot.prepare retains its own original 1800-second generator budget.
     barrier(report, identity, results, "bootstrap")
