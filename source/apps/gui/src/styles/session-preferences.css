@@ -1,0 +1,32 @@
+/* One composer material; its model, permission and add controls are quiet. */
+.composer-lab-trigger{max-width:calc(4 * var(--touch));white-space:nowrap;flex:none}
+.composer-inline-trigger,.composer-lab-trigger.composer-inline-trigger{min-width:0;max-width:calc(4 * var(--touch));flex-shrink:1}
+.composer-inline-trigger{padding-inline:var(--gap-xxs);font-size:var(--text-body);gap:var(--gap-xxs)}
+.composer-inline-trigger>[data-control-icon]{width:var(--kind-mark-glyph);height:var(--kind-mark-glyph)}
+/* Capture the page's secondary ink before the glass's stronger legibility
+   override. These are quiet settings, below the writing hierarchy. */
+[data-conversation-composer]{--composer-control-ink:var(--muted-foreground)}
+[data-conversation-composer] [data-composer-actions] :is(.composer-inline-trigger,[data-chat-mode]){--muted-foreground:var(--composer-control-ink);font-size:var(--text-callout);line-height:var(--text-callout--line-height);color:var(--muted-foreground)}
+[data-conversation-composer] [data-composer-actions] .composer-inline-trigger>:is([data-control-icon],.permission-glyph),[data-conversation-composer] [data-composer-actions] [data-chat-mode] .permission-glyph{width:var(--text-caption);height:var(--text-caption)}
+.lab-model-summary{display:flex;min-width:0;align-items:baseline;gap:var(--gap-xxs)}
+.lab-model-summary>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lab-model-summary>[data-lab-effort]{flex:none}
+[data-lab-session-settings-slot]{display:flex;align-items:center;flex:none;align-self:center}
+.composer-lab-menu{max-width:calc(100vw - 2 * var(--gap-row))}
+.composer-lab-menu-value{min-width:0;max-width:calc(3 * var(--touch));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground)}
+.composer-lab-menu-note{max-width:calc(6 * var(--touch));white-space:normal;line-height:var(--text-caption--line-height)}
+.khor-glisse-menu .lg-menu-item.composer-lab-choice{flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--gap-xxs);padding:var(--gap-in) var(--ctl-lg) var(--gap-in) var(--gap-row)}
+.composer-lab-choice>.lg-menu-icon:empty{display:none}
+.composer-lab-choice>[data-menu-item-label]>span,.composer-lab-choice>[data-menu-item-label]>small{max-width:100%;overflow-wrap:anywhere}
+.composer-lab-choice small{font-size:var(--text-caption);line-height:var(--text-caption--line-height);color:var(--muted-foreground)}
+.composer-lab-fact{display:flex;align-items:baseline;justify-content:space-between;gap:var(--gap-row)}
+.composer-lab-fact>[data-menu-item-label]>span:last-child{min-width:0;max-width:calc(4 * var(--touch));text-align:right;overflow-wrap:anywhere;color:var(--foreground)}
+.composer-lab-model-id{display:block;max-width:calc(6 * var(--touch));font-family:var(--font-mono);overflow-wrap:anywhere;white-space:normal}
+[data-session-navigation-root] [data-send-into]{padding-inline:var(--gap-in)}
+[data-session-navigation-root] [data-session-composer]:empty{display:none}
+
+.permission-glyph{display:grid;place-items:center;width:var(--kind-mark-glyph);height:var(--kind-mark-glyph)}
+.permission-glyph>svg{display:block;width:100%;height:100%}
+[data-chat-mode-list]{width:var(--menu-wide)}
+[data-chat-mode-list] [data-full-access],[data-chat-mode-list] [data-full-access] small{color:var(--destructive)}
+[data-chat-mode-list] .lg-menu-item.composer-lab-choice{padding-block:var(--gap-xxs)}

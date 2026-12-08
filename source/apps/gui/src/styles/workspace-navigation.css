@@ -1,0 +1,34 @@
+[data-workspace-navigation] {
+  display: flex; flex: none; align-items: center; gap: var(--gap-in);
+  padding-inline: var(--tree-inset) var(--page-inset);
+  font-size: var(--text-body); line-height: var(--lh-body);
+}
+/* Match the outer controls in the location toolbar above, on both edges. */
+[data-workspace-navigation][data-seat="session"] { padding-inline:var(--page-inset); }
+[data-workspace-navigation][data-seat="workspace"] { padding-inline: var(--gap-group); }
+[data-workspace-navigation][data-seat="workspace"] > [data-workspace-branch-icon] { width: var(--glass-btn); }
+[data-workspace-branch-icon] { width: var(--tree-slot); display: grid; place-items: center; flex: none; color: var(--muted-foreground); }
+[data-workspace-branch-icon] svg { width: var(--ctl-glyph); height: var(--ctl-glyph); }
+[data-workspace-navigation] .lg-button[data-workspace-branch-picker] {
+  --lg-control-size: var(--glass-btn);
+  --lg-field-glass: var(--glass-control-medium-fill);
+  --lg-blur: var(--glass-control-medium-blur);
+  height: var(--glass-btn); min-width: min(var(--branch-control-min), 100%); max-width: 100%; gap: var(--gap-in);
+  padding-inline: calc((var(--glass-btn) - var(--ctl-glyph)) / 2) var(--gap-row);
+  justify-content: flex-start;
+}
+[data-workspace-branch-picker] > [data-control-icon] { width: var(--ctl-glyph); height: var(--ctl-glyph); }
+[data-workspace-branch-picker] > [data-popup-value] { flex: 1; text-align: start; }
+[data-workspace-branch-picker] [data-workspace-branch-icon] { width: var(--ctl-glyph); }
+[data-workspace-branch] { flex: 1; min-width: 0; }
+[data-workspace-branch] > [data-popup-button] { max-width: 100%; }
+[data-workspace-branch] > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-workspace-navigation] > [data-workspace-destinations] { flex: none; }
+:root[data-narrow] [data-workspace-navigation] { min-height: var(--list-head); padding-bottom: 0; }
+
+/* Three destinations share the span of the head's two actions and Search.
+   Keep the span in every view so selecting Sessions never shifts the pill. */
+[data-workspace-navigation][data-seat="workspace"][data-repository][data-with-sessions] > [data-workspace-destinations] {
+  --lg-tab-width: calc((2 * var(--glass-item-w) + var(--gap-in) + var(--glass-btn)) / 3);
+  width: calc(2 * var(--glass-item-w) + 2 * var(--glass-pad) + var(--gap-in) + var(--glass-btn));
+}
