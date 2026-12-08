@@ -101,6 +101,9 @@ jobs:
           cargo run -q -p khor-gui-core --bin gen_bindings 2>&1 | tee ../../evidence/bindings.log
           cargo run -q -p khor-catalog --bin gen_ts > apps/gui/src/gen/catalog.ts
           tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
+          export KHOR_ACP_TEST_PYTHON="$(command -v python3)"
+          cargo test -p khor-node --test gui_session runtime_input_ -- --test-threads=1 2>&1 | tee ../../evidence/runtime-host-wire.log
+          cargo test -p khor-gui-core --lib chat_io_tests:: -- --test-threads=1 2>&1 | tee ../../evidence/runtime-core-wire.log
           cargo test -p khor-node --lib gui_input:: -- --test-threads=1 2>&1 | tee ../../evidence/input-queue.log
           cargo test -p khor-node --lib gui_host:: -- --test-threads=1 2>&1 | tee ../../evidence/host-input.log
           cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
