@@ -19,6 +19,7 @@ import stat
 import subprocess
 import sys
 import time
+import threading
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -262,6 +263,10 @@ class Fixture:
         self.session = self.generation = self.connection = self.connection_socket = self.lease = None
         self.cursor, self.web_key, self.closed = 0, None, False
         self.started, self.gui_before_quit = [], []
+        self.http_lock = threading.RLock()
+        self.http_thread = self.http_stop = None
+        self.http_error, self.http_epoch = None, 0
+        self.http_requests, self.http_connections = [], []
         self.sampler.start()
 
     def cli(self, *args):
@@ -331,7 +336,7 @@ class Fixture:
             stdin=subprocess.DEVNULL, stdout=self.service_log, stderr=subprocess.STDOUT)
         self.bind_node(web)
 
-    def launch_gui(self):
+    def _launch_gui(self):
         before = self.owner() if self.node else None
         names = ('HOME', 'KHOR_HOME', 'KHOR_RUNTIME_DIR', 'XDG_RUNTIME_DIR', 'TMPDIR', 'KHOR_WEB_MODE',
                  'KHOR_WEB_PORT', 'KHOR_NO_MDNS', 'KHOR_BIND_IP', 'KHOR_SHELL', 'LANG')
@@ -383,25 +388,95 @@ class Fixture:
         self.host_record = {k: record[k] for k in ('host_pid', 'child_pid')}
 
     def api(self, operation, **fields):
-        self.connection.request('POST', '/api/' + operation, json.dumps(fields),
-            {'Authorization': 'Bearer ' + self.web_key, 'Content-Type': 'application/json'})
-        with self.connection.getresponse() as response:
-            body = response.read()
-            assert response.status == 200, (operation, response.status)
-        assert self.connection.sock is self.connection_socket, 'Authenticated connection changed'
-        return json.loads(body)
+        with self.http_lock:
+            self.connection.request('POST', '/api/' + operation, json.dumps(fields),
+                {'Authorization': 'Bearer ' + self.web_key, 'Content-Type': 'application/json'})
+            with self.connection.getresponse() as response:
+                body = response.read()
+                assert response.status == 200, (operation, response.status)
+            assert self.connection.sock is self.connection_socket, 'Authenticated connection changed'
+            self.http_requests.append(dict(monotonic=time.monotonic(), operation=operation,
+                epoch=self.http_epoch, phase=self.sampler.phase,
+                readOnlyKeepalive=threading.current_thread() is self.http_thread))
+            return json.loads(body)
+
+    def connect_http(self):
+        assert self.connection is None and self.http_thread is None
+        self.connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=8)
+        self.connection.connect()
+        self.connection_socket = self.connection.sock
+        self.http_epoch += 1
+        self.http_connections.append(dict(epoch=self.http_epoch, opened=time.monotonic(),
+            local=list(self.connection_socket.getsockname()), peer=list(self.connection_socket.getpeername())))
+
+    def start_http_activity(self):
+        assert self.connection is not None and self.http_thread is None
+        stop = threading.Event()
+        original_socket = self.connection_socket
+        self.http_stop, self.http_error = stop, None
+        def pulse():
+            while not stop.wait(2):
+                try:
+                    assert self.connection.sock is original_socket
+                    self.api('sessions', by='recent')
+                except BaseException as error:
+                    self.http_error = type(error).__name__ + ': ' + str(error)
+                    return
+        self.http_thread = threading.Thread(target=pulse, name='matrix-active-http', daemon=True)
+        self.http_thread.start()
+
+    def stop_http_activity(self, check=True):
+        if self.http_thread is not None:
+            self.http_stop.set()
+            self.http_thread.join(timeout=12)
+            assert not self.http_thread.is_alive()
+            self.http_thread = self.http_stop = None
+        if check:
+            assert self.http_error is None, self.http_error
+
+    def suspend_http_for_quiet_window(self):
+        self.stop_http_activity()
+        assert self.connection.sock is self.connection_socket
+        before = self.http_connections[-1]
+        self.connection.close()
+        self.connection = self.connection_socket = None
+        before['closed'] = time.monotonic()
+        return dict(beforeEpoch=before['epoch'], quietStart=time.monotonic(),
+            explicitIdleSamplingBoundary=True, originalAttachmentLeaseSHA256=hashlib.sha256(self.lease.encode()).hexdigest())
+
+    def http_gui_transition(self, name, action):
+        if self.connection is None:
+            return action()
+        self.api('sessions', by='recent')
+        original_socket, epoch = self.connection_socket, self.http_epoch
+        endpoints = dict(local=list(original_socket.getsockname()), peer=list(original_socket.getpeername()))
+        before = time.monotonic()
+        value = action()
+        assert self.connection.sock is self.connection_socket is original_socket and self.http_epoch == epoch
+        self.api('sessions', by='recent')
+        save(self.report / (self.label + '-http-gui-' + name + '.json'), dict(
+            start=before, end=time.monotonic(), epoch=epoch, endpoints=endpoints,
+            sameOriginalAuthenticatedSocketAcrossGuiTransition=True, noReconnect=True,
+            originalNode=self.node, originalHost=self.host, originalUserShell=self.child,
+            originalGeneration=self.generation))
+        return value
+
+    def launch_gui(self):
+        return self.http_gui_transition('launch', self._launch_gui)
+
+    def quit_gui(self):
+        return self.http_gui_transition('quit', self._quit_gui)
 
     def attach(self):
         self.web_key = (self.dot / 'web.key').read_text().strip()
         assert self.web_key
-        self.connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=8)
-        self.connection.connect()
-        self.connection_socket = self.connection.sock
+        self.connect_http()
         self.lease = self.api('attachment_begin', id=self.session, kind='terminal')
         assert self.api('term_open', id=self.session, lease=self.lease, cols=92, rows=28) is None
         self.cursor = self.api('term_attach', id=self.session, lease=self.lease)['seq']
         self.api('term_ready', id=self.session, lease=self.lease)
         self.echo()
+        self.start_http_activity()
 
     def echo(self):
         marker = uuid.uuid4().hex[:12]
@@ -413,7 +488,7 @@ class Fixture:
             output.extend(base64.b64decode(chunk['bytes']))
             return ('KHOR_RESOURCE' + marker).encode() in output
         wait(received, 8, 'Original PTY echo', self.sampler)
-        return dict(marker=marker, originalAuthenticatedConnection=True, echoed=True)
+        return dict(marker=marker, originalAuthenticatedConnection=True, echoed=True, connectionEpoch=self.http_epoch)
 
     def assert_work(self):
         assert self.owner() == self.original_owner and self.same(self.node) and self.same(self.host) and self.same(self.child)
@@ -424,7 +499,7 @@ class Fixture:
             assert self.connection.sock is self.connection_socket
             assert any(row['id'] == self.session for row in self.api('sessions', by='recent'))
 
-    def quit_gui(self):
+    def _quit_gui(self):
         assert self.app and self.same(self.app)
         self.gui_before_quit = [row for row in self.sampler.collect()['processes'] if row['guiExclusive']]
         self.sampler.allow_exit('gui')
@@ -442,6 +517,7 @@ class Fixture:
     def close(self):
         if self.closed:
             return
+        self.stop_http_activity()
         self.sampler.allow_exit('node', 'keeper', 'session-host', 'user-shell', 'gui')
         self.sampler.set_phase(self.label + '-cleanup', verify=False)
         try:
@@ -463,16 +539,19 @@ class Fixture:
                 self.service.wait(timeout=10)
             self.sampler.finish()
             save(self.report / (self.label + '-cleanup.json'), dict(allOriginalIdentitiesRetired=True,
-                actualObservedProcessLifetimePeaks=list(self.sampler.seen.values()), wholeGoalComplete=False))
+                actualObservedProcessLifetimePeaks=list(self.sampler.seen.values()),
+                httpRequests=self.http_requests, httpConnections=self.http_connections, wholeGoalComplete=False))
             self.closed = True
         finally:
             if self.service_log is not None:
                 self.service_log.close()
 
     def abort(self):
+        self.stop_http_activity(check=False)
         save(self.report / (self.label + '-sampling-error.json'), dict(
             samplerError=self.sampler.error, samplerErrorTraceback=self.sampler.error_traceback,
-            lastCatalogueContext=self.sampler.last_catalogue_context,
+            lastCatalogueContext=self.sampler.last_catalogue_context, httpActivityError=self.http_error,
+            httpRequests=self.http_requests, httpConnections=self.http_connections,
             noFailedFixtureOrResourceQualification=True))
         self.sampler.allow_exit('node', 'keeper', 'session-host', 'user-shell', 'gui')
         self.sampler.set_phase(self.label + '-failed-fixture-cleanup', verify=False)
@@ -570,7 +649,15 @@ def packages(config, root, report):
 
 def phase(fixture, name):
     fixture.assert_work()
+    boundary = fixture.suspend_http_for_quiet_window() if fixture.connection else None
     result = fixture.sampler.measure(name)
+    if boundary is not None:
+        boundary['quietEnd'] = time.monotonic()
+        fixture.connect_http()
+        boundary['afterEpoch'] = fixture.http_epoch
+        assert boundary['originalAttachmentLeaseSHA256'] == hashlib.sha256(fixture.lease.encode()).hexdigest()
+        fixture.start_http_activity()
+        result['quietHttpBoundary'] = boundary
     fixture.assert_work()
     if fixture.connection:
         result['echoAfterSteadyWindow'] = fixture.echo()
@@ -625,7 +712,9 @@ def run_version(name, number, gui, metadata, seed, root, workspace, report, comm
                     sampledPeakIntervalSeconds=protocol['peakSampleSeconds'],
                     noUnsampledOrSimultaneousSumOfLifetimePeaksClaim=True,
                     pureNodeToWebExplicitRestartBoundary=name == 'candidate',
-                    webGuiAndPostGuiSameOriginalNodeHostChildGenerationAndConnection=name == 'candidate',
+                    webGuiAndPostGuiSameOriginalNodeHostChildGeneration=name == 'candidate',
+                    sameAuthenticatedSocketAcrossEachGuiTransition=name == 'candidate',
+                    idleHttpClosedOnlyAtDeclaredQuietMeasurementBoundaries=True,
                     allFixturesNormallyRetired=True)
     except BaseException:
         if fixture and not fixture.closed:
