@@ -13,6 +13,14 @@ from mobile_checkpoints import read
 
 scripts = Path(__file__).resolve().parent
 control = (scripts / 'mobile-runtime.py').read_text()
+boot_start = "    # Start the dedicated device's OS migration while the original frontend\n"
+boot_end = '    # Warm the original generator with the same frontend command used by the SDK\n'
+assert control.count(boot_start) == control.count(boot_end) == 1
+begin, end = control.index(boot_start), control.index(boot_end)
+assert begin < end
+boot_preparation = control[begin:end]
+assert hashlib.sha256(boot_preparation.encode()).hexdigest() == '906a86185640b80b13a0085189ec451e0b42fd099dd4b131c0a467e961a565df'
+control = control[:begin] + control[end:]
 prerequisite = '''    run("install-idevice-tools", [sys.executable, str(package / "install-idevice-tools.py"),
                                  str(builder / "ios-tools"), str(report / "upstream-idevice-tools.json")], 900)
     device_tools = json.loads((report / "upstream-idevice-tools.json").read_text())
