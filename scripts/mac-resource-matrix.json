@@ -21,8 +21,7 @@
     "zipSHA256": "d039fbccc53059069395074a713f289494b7d2a148b2be174cdff321f3fae05a",
     "packageBytes": 296879252,
     "packageSHA256": "bb6fdcbc959018c6c55968b59882bcd559f7e573af64dfc9200fed099db3aaf4",
-    "binarySource": "3958894ee8db174bf594800c46ddbb7d723ded17",
-    "largeArchiveOriginalFieldGateStillRequired": true
+    "binarySource": "3958894ee8db174bf594800c46ddbb7d723ded17"
   },
   "protocol": {
     "rounds": 3,
@@ -50,5 +49,9 @@
   "extraSafetyStopCannotQualifyATruncatedMatrix": true,
   "allOriginalResourceAndPlatformAndLongSoakGatesKept": true,
   "matrixActuallyExecuted": false,
-  "wholeGoalComplete": false
+  "wholeGoalComplete": false,
+  "independentMacPlatformScheduling": true,
+  "allOriginalLinuxFieldAcceptanceStillRequired": true,
+  "existingLegacyArtifactCollectorsAndTheirOriginalGuardsUnchanged": true,
+  "macInputTransferOnlyUsesOriginalFieldLockAndResourceFloors": true
 }

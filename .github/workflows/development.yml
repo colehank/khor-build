@@ -85,7 +85,7 @@ jobs:
           assert config['protocol']['peakSampleSeconds'] == 1 and config['protocol']['steadySampleSeconds'] == 5
           assert config['phases'] == ['pure-node', 'node-with-web', 'node-with-gui', 'after-gui-quit', 'original-desktop']
           assert hashlib.sha256((root / 'mac-resource-observer.py').read_bytes()).hexdigest() == config['originalNativeObserverSHA256']
-          assert config['candidate']['largeArchiveOriginalFieldGateStillRequired']
+          assert config['allOriginalLinuxFieldAcceptanceStillRequired'] and config['independentMacPlatformScheduling']
           assert admission['ready'] is (os.environ['MATRIX_TASK'] == 'macos-resource-matrix')
           PYTHON
           GOMAXPROCS=2 go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12

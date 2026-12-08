@@ -591,9 +591,11 @@ def main():
     admission = json.loads((package / 'mac-resource-matrix-admission.json').read_text())
     assert admission['ready'] is True
     assert admission['source'] == config['expectedSource'] and admission['tree'] == config['expectedTree']
-    assert all(admission[name] is True for name in ('actualOriginalCurrentFieldTerminalAndArchiveVerified',
-        'actualOriginalFieldResourceVerdictRetained', 'actualCurrentCandidateLargePackageOnT1Verified',
-        'actualPublishedBaselinePackageOnT1Verified', 'originalFieldPidBirthRetired'))
+    assert admission['schedulingScope'] == 'independent-Mac-platform-resource-validation'
+    assert admission['allOriginalLinuxFieldAcceptanceStillRequired'] is True
+    assert all(admission[name] is True for name in ('actualCurrentCandidateLargePackageOnT1Verified',
+        'actualPublishedBaselinePackageOnT1Verified', 'actualOriginalMacInstalledComponentAndSameSourceVerified',
+        'readOnlyArchivalUsedOriginalFieldLockAndResourceFloors'))
     assert admission['candidateArtifactId'] == config['candidate']['artifactId']
     assert admission['candidateZipSHA256'] == config['candidate']['zipSHA256']
     assert re.fullmatch(r'[0-9a-f]{64}', admission['localIndependentAdmissionSHA256'])

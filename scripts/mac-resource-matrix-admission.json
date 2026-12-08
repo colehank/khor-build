@@ -1,17 +1,50 @@
 {
   "schema": 1,
-  "ready": false,
+  "ready": true,
   "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
   "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
   "candidateArtifactId": 16139654140,
   "candidateZipSHA256": "d039fbccc53059069395074a713f289494b7d2a148b2be174cdff321f3fae05a",
   "actualOriginalCurrentFieldTerminalAndArchiveVerified": false,
   "actualOriginalFieldResourceVerdictRetained": false,
-  "actualCurrentCandidateLargePackageOnT1Verified": false,
-  "actualPublishedBaselinePackageOnT1Verified": false,
+  "actualCurrentCandidateLargePackageOnT1Verified": true,
+  "actualPublishedBaselinePackageOnT1Verified": true,
   "originalFieldPidBirthRetired": false,
-  "localIndependentAdmissionSHA256": null,
+  "localIndependentAdmissionSHA256": "cb90516830d6b082e4561758aef808bdd6d79ff4c6dd9e954ce9f47b8e3a6688",
   "old44ArtifactsAndOld736FieldGateRemainUnchanged": true,
-  "noMacProductRequestBeforeActualOriginalGate": true,
-  "wholeGoalComplete": false
+  "noMacProductRequestBeforeActualOriginalGate": false,
+  "wholeGoalComplete": false,
+  "schedulingScope": "independent-Mac-platform-resource-validation",
+  "allOriginalLinuxFieldAcceptanceStillRequired": true,
+  "actualOriginalMacInstalledComponentAndSameSourceVerified": true,
+  "readOnlyArchivalUsedOriginalFieldLockAndResourceFloors": true,
+  "actualNativeSamplerAssessmentSHA256": "a6a8fe718f0288d5b27ed1b2698cc04c00d936c3bbf8074b09c4545cf9e0123e",
+  "physicalInputs": {
+    "candidate": {
+      "archive": "/nfs/t1/userhome/zzl-zgh/khor-runtime-architecture-archive/20261203/native-artifact-6e528f-mac-matrix-independent-candidate.283953866b7b4706854a398da72195db/original.zip",
+      "archiveBytes": 296450094,
+      "archiveSHA256": "d039fbccc53059069395074a713f289494b7d2a148b2be174cdff321f3fae05a",
+      "packageBytes": 296879252,
+      "packageSHA256": "bb6fdcbc959018c6c55968b59882bcd559f7e573af64dfc9200fed099db3aaf4",
+      "source": {
+        "base_commit": "6e528fce85fd156126592f74e729da377c5e7b0d",
+        "created_at": "2026-12-08T01:11:18.589100+00:00",
+        "dirty": false,
+        "schema": 1,
+        "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
+        "snapshot_commit": "bad7e9e3507800338d1298c53013012af62e6531",
+        "build_commit": "3958894ee8db174bf594800c46ddbb7d723ded17"
+      },
+      "allZipCrcAndInnerPackageAndOriginalNativeReceiptBytesVerified": true
+    },
+    "baseline": {
+      "archive": "/nfs/t1/userhome/zzl-zgh/khor-runtime-architecture-archive/20261203/native-artifact-6e528f-mac-matrix-independent-baseline.e3cb84ed2d904b97b234aed331e30775/original.pkg",
+      "archiveBytes": 162321528,
+      "archiveSHA256": "f1bae51553faf3b92ca7e24baef7fd9851637d77437ecd671e6d1d34153792e0",
+      "actualOriginalPublishedPackageWholeShaAndXarHeaderVerified": true,
+      "rawPkgHasNoOuterZipCrcRequirement": true
+    }
+  },
+  "linuxFieldQualified": false,
+  "priorFieldOrderWasSchedulingOnly": true
 }
