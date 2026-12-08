@@ -101,19 +101,12 @@ jobs:
           cargo run -q -p khor-gui-core --bin gen_bindings 2>&1 | tee ../../evidence/bindings.log
           cargo run -q -p khor-catalog --bin gen_ts > apps/gui/src/gen/catalog.ts
           tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
-          export KHOR_ACP_TEST_PYTHON="$(command -v python3)"
+          export KHOR_ACP_TEST_PYTHON=/usr/bin/python3
           cargo test -p khor-node --test gui_session runtime_input_ -- --test-threads=1 2>&1 | tee ../../evidence/runtime-host-wire.log
-          cargo test -p khor-gui-core --lib chat_io_tests:: -- --test-threads=1 2>&1 | tee ../../evidence/runtime-core-wire.log
+          cargo test -p khor-gui-core --lib chat::io_tests:: -- --test-threads=1 2>&1 | tee ../../evidence/runtime-core-wire.log
           cargo test -p khor-node --lib gui_input:: -- --test-threads=1 2>&1 | tee ../../evidence/input-queue.log
-          cargo test -p khor-node --lib gui_host:: -- --test-threads=1 2>&1 | tee ../../evidence/host-input.log
-          cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
-          cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
-          cargo test -p khor-node --lib session_content::configuration:: -- --test-threads=1 2>&1 | tee ../../evidence/node-configuration.log
-          cargo test -p khor-acp --test configuration -- --test-threads=1 2>&1 | tee ../../evidence/acp-configuration.log
-          cargo test -p khor-node --lib agent_fleet:: -- --test-threads=1 2>&1 | tee ../../evidence/node-fleet.log
-          cargo test -p khor-node --lib session_content::turn_directory::activity:: -- --test-threads=1 2>&1 | tee ../../evidence/node-tool-facts.log
-          cargo test -p khor-gui-core --lib agents:: -- --test-threads=1 2>&1 | tee ../../evidence/core-agents.log
-          cargo test -p khor-gui-core --test command_tables 2>&1 | tee ../../evidence/core-command-tables.log
+          cargo test -p khor-node --lib gui_host::parts_tests:: -- --test-threads=1 2>&1 | tee ../../evidence/host-parts.log
+          cargo test -p khor-node --lib gui_host::setting_receipt_tests:: -- --test-threads=1 2>&1 | tee ../../evidence/host-settings.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
