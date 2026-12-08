@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import time
 
 assert platform.system() == 'Darwin'
@@ -31,12 +32,12 @@ receipt = dict(runId=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN
                commands=[], preexistingCandidates=[])
 
 
-def call(argv, timeout=30, check=True):
+def call(argv, timeout=30, check=True, cwd=None):
     print('iOS dependency:', json.dumps(argv), flush=True)
     remaining = deadline - time.monotonic()
     assert remaining > 0, 'Combined iOS dependency deadline reached'
     child = subprocess.Popen(argv, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True, start_new_session=True)
+                             text=True, start_new_session=True, cwd=cwd)
     try:
         stdout, stderr = child.communicate(timeout=min(timeout, remaining))
     except subprocess.TimeoutExpired:
@@ -55,11 +56,13 @@ def call(argv, timeout=30, check=True):
                 pass
             stdout, stderr = child.communicate(timeout=10)
         receipt['commands'].append(dict(command=argv, exit=child.returncode,
-            timedOut=True, ownedChildReaped=True, stdout=stdout, stderr=stderr))
+            timedOut=True, ownedChildReaped=True, stdout=stdout, stderr=stderr,
+            cwd=str(cwd) if cwd is not None else None))
         raise
     value = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
     receipt['commands'].append(dict(command=argv, exit=value.returncode,
-                                    stdout=value.stdout, stderr=value.stderr))
+                                    stdout=value.stdout, stderr=value.stderr,
+                                    cwd=str(cwd) if cwd is not None else None))
     if check and value.returncode:
         raise subprocess.CalledProcessError(value.returncode, argv, value.stdout, value.stderr)
     return value
@@ -103,6 +106,19 @@ try:
             bottleSpecificationSHA256=hashlib.sha256(specification).hexdigest(),
             declaresManifestSHA256Method=compatible)
         assert compatible, 'Updated Homebrew still lacks the formula API manifest_sha256 method'
+        # The release supports OpenSSL 3, already supplied by the Intel image.
+        # Build the same verified release and Homebrew backport against that
+        # actual ABI instead of rebuilding OpenSSL 4 inside this tool budget.
+        ssl_prefix = Path(call(['brew', '--prefix', 'openssl@3']).stdout.strip())
+        ssl_version = call([str(ssl_prefix / 'bin/openssl'), 'version', '-a']).stdout
+        assert ssl_version.startswith('OpenSSL 3.'), ssl_version
+        ssl_images = {n: (ssl_prefix / 'lib' / n).resolve(strict=True)
+                      for n in ('libssl.3.dylib', 'libcrypto.3.dylib')}
+        ssl_before = {n: dict(path=str(p), sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
+                             architecture=call(['file', str(p)]).stdout.strip())
+                      for n, p in ssl_images.items()}
+        assert all('Mach-O' in v['architecture'] and platform.machine() in v['architecture']
+                   for v in ssl_before.values())
         # --build-from-source applies to explicitly named formulae, including
         # missing build dependencies. Resolve the complete graph first;
         # --missing would override --include-build in `brew deps`.
@@ -123,12 +139,55 @@ try:
         assert outdated_names <= set(ordered)
         selected = [n for n in ordered if n not in installed_names or n in outdated_names]
         selected = list(dict.fromkeys(selected + ['libimobiledevice']))
+        assert 'openssl@4' in ordered and 'openssl@3' in installed_names
+        homebrew_selected = [n for n in selected if n not in ('openssl@4', 'libimobiledevice')]
         receipt['dependencyResolution'] = dict(includeBuild=True, topological=True,
             allCoreFormulae=ordered, missing=[n for n in ordered if n not in installed_names],
-            outdated=sorted(outdated_names), explicitlySourceBuilt=selected)
-        call(['brew', 'install', '--build-from-source',
-              *['homebrew/core/' + n for n in selected]], timeout=840)
-        executable = usable(candidates())
+            outdated=sorted(outdated_names), explicitlySourceBuilt=homebrew_selected + ['libimobiledevice'],
+            homebrewExplicitlySourceBuilt=homebrew_selected,
+            opensslProviderSubstitution=dict(originalFormula='openssl@4', actualProvider='openssl@3',
+                actualVersion=ssl_version, originalUpstreamRequirement='openssl >= 0.9.8',
+                existingPhysicalLibraries=ssl_before, productOrProbeNotChanged=True))
+        if homebrew_selected:
+            call(['brew', 'install', '--build-from-source',
+                  *['homebrew/core/' + n for n in homebrew_selected]], timeout=840)
+        source_url = 'https://github.com/libimobiledevice/libimobiledevice/releases/download/1.4.0/libimobiledevice-1.4.0.tar.bz2'
+        source_sha = '23cc0077e221c7d991bd0eb02150a0d49199bcca1ddf059edccee9ffd914939d'
+        patch_url = 'https://github.com/libimobiledevice/libimobiledevice/commit/5ca453f9e3950b1f24b51e4cdf255236e34254c4.patch?full_index=1'
+        patch_sha = 'f77230cd1be4b483e0e0bc1273c25a273fb3845d7e65831f0b62d1a5f0f01a83'
+        source_archive, source_patch = root / 'libimobiledevice-1.4.0.tar.bz2', root / 'upstream-backport.patch'
+        for url, path, expected in [(source_url, source_archive, source_sha), (patch_url, source_patch, patch_sha)]:
+            call(['curl', '--fail', '--location', '--retry', '2', '--max-time', '45', '--output', str(path), url], timeout=60)
+            assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, str(path)
+        with tarfile.open(source_archive) as archive:
+            assert all(not Path(m.name).is_absolute() and '..' not in Path(m.name).parts
+                       and Path(m.name).parts[0] == 'libimobiledevice-1.4.0' for m in archive.getmembers())
+            archive.extractall(root, filter='data')
+        source_dir, install_prefix = root / 'libimobiledevice-1.4.0', root / 'installed'
+        call(['patch', '--batch', '--forward', '-p1', '-i', str(source_patch)], cwd=source_dir)
+        brew_prefix = call(['brew', '--prefix']).stdout.strip()
+        environment['PKG_CONFIG_PATH'] = os.pathsep.join([str(ssl_prefix / 'lib/pkgconfig'),
+            str(Path(brew_prefix) / 'lib/pkgconfig'), environment.get('PKG_CONFIG_PATH', '')])
+        pkg_version = call(['pkg-config', '--modversion', 'openssl']).stdout.strip()
+        assert re.fullmatch(r'3\.[0-9]+\.[0-9]+[a-z]?', pkg_version), pkg_version
+        configure = ['./configure', '--prefix=' + str(install_prefix), '--disable-silent-rules',
+                     '--without-cython', '--enable-debug']
+        call(configure, timeout=840, cwd=source_dir)
+        call(['make', '-j1'], timeout=840, cwd=source_dir)
+        call(['make', '-j1', 'install'], timeout=840, cwd=source_dir)
+        executable = usable([install_prefix / 'bin/idevicesyslog'])
+        libraries = sorted({p.resolve(strict=True) for p in (install_prefix / 'lib').glob('libimobiledevice-1.0.*.dylib')})
+        assert len(libraries) == 1
+        linked_library = call(['otool', '-L', str(libraries[0])]).stdout
+        assert 'openssl@3/' in linked_library and 'libssl.3.dylib' in linked_library and 'openssl@4' not in linked_library
+        assert all(hashlib.sha256(p.read_bytes()).hexdigest() == ssl_before[n]['sha256'] for n, p in ssl_images.items())
+        receipt['verifiedReleaseBuild'] = dict(sourceURL=source_url, sourceSHA256=source_sha,
+            patchURL=patch_url, patchSHA256=patch_sha, patchApplied=True, configure=configure,
+            sourceDir=str(source_dir), installPrefix=str(install_prefix), pkgConfigOpenSSLVersion=pkg_version,
+            configureLogSHA256=hashlib.sha256((source_dir / 'config.log').read_bytes()).hexdigest(),
+            actualLibrary=str(libraries[0]), librarySHA256=hashlib.sha256(libraries[0].read_bytes()).hexdigest(),
+            linkedLibraries=linked_library, originalOpenSSL3PhysicalLibrariesUnchanged=True,
+            formulaInfoRole='upstream-source-and-backport-definition-not-a-homebrew-installed-keg')
     assert executable is not None, 'No working real idevicesyslog after dependency installation'
     physical = executable.resolve(strict=True)
     assert physical.is_file() and physical.stat().st_size > 0
