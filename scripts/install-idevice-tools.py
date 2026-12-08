@@ -92,6 +92,17 @@ exit_code = 1
 try:
     executable = usable(candidates())
     if executable is None:
+        before_version = call(['brew', '--version']).stdout.strip()
+        call(['brew', 'update'], timeout=180)
+        after_version = call(['brew', '--version']).stdout.strip()
+        repository = Path(call(['brew', '--repository']).stdout.strip()).resolve(strict=True)
+        specification = (repository / 'Library/Homebrew/bottle_specification.rb').read_bytes()
+        compatible = bool(re.search(rb'^\s*def manifest_sha256\b', specification, re.M))
+        receipt['homebrewCompatibility'] = dict(beforeVersion=before_version, afterVersion=after_version,
+            repositoryRevision=call(['git', '-C', str(repository), 'rev-parse', 'HEAD']).stdout.strip(),
+            bottleSpecificationSHA256=hashlib.sha256(specification).hexdigest(),
+            declaresManifestSHA256Method=compatible)
+        assert compatible, 'Updated Homebrew still lacks the formula API manifest_sha256 method'
         # --build-from-source applies to explicitly named formulae, including
         # missing build dependencies. Resolve the complete graph first;
         # --missing would override --include-build in `brew deps`.
