@@ -1,0 +1,6 @@
+/* Filters stay outside the one native list viewport. Virtual rows and SDK
+   edges share that viewport; short lists do not resize the browsing task. */
+[data-session-import-browser]{height:calc(var(--app-h,100dvh) * .55)}
+[data-import-entry]{border-radius:var(--radius-md)}
+[data-import-machine-list] [data-import-command]{flex:none;min-width:0}
+[data-import-machine-list] [data-import-command] svg{width:var(--affordance);height:var(--affordance)}

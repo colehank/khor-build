@@ -1,0 +1,16 @@
+/* File/directory pages own their scroller, unlike content-sized forms.
+   A definite viewport breaks CodeMirror scrollPastEnd's intrinsic-height
+   feedback and gives Office/canvas readers a real area to render into. */
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-content-reader-overlay]){
+ height:min(calc(var(--app-h,100dvh) * .8),calc(100% - 2 * var(--gap-pane)));
+}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-content-reader-overlay])>.lg-modal-scroll{
+ display:flex;min-height:0;
+}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-content-reader-overlay])>.lg-modal-scroll>.lg-modal-body{
+ display:flex;flex-direction:column;min-height:0;overflow:hidden;
+}
+[data-content-reader-overlay]{flex:1;min-height:0;overflow:hidden}
+[data-content-reader-overlay]>[data-slot="dialog-body"]{flex:1;min-height:0;overflow:hidden}
+.file-viewer-toolbar{display:flex;flex:none;align-items:center;gap:var(--gap-in);min-height:var(--pane-head);padding:var(--gap-in) var(--gap-row)}
+.file-viewer-toolbar>.lg-toolbar-slot:has(>[data-file-viewer-title]){flex:1;min-width:0}
