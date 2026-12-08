@@ -42,6 +42,9 @@ for name in ['mobile_checkpoints.py', 'mobile-runtime.py', 'mobile-runtime-super
     ast.parse((scripts / name).read_text(), filename=name)
 workflow = (scripts.parent / '.github/workflows/development.yml').read_text()
 job = workflow.split('  development:\n', 1)[1].split('\n  windows-frontend:', 1)[0]
+native_arm_runner = "runs-on: ${{ inputs.task == 'mobile-runtime' && 'macos-26' || 'macos-26-intel' }}"
+assert job.count(native_arm_runner) == 1
+job = job.replace(native_arm_runner, 'runs-on: macos-26-intel', 1)
 assert job.count('timeout-minutes: 240') == 1 and 'runs-on: macos-26-intel' in job
 assert "CARGO_BUILD_JOBS: '1'" in job
 for phase in ('bootstrap', 'frontend'):
