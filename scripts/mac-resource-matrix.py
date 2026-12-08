@@ -146,9 +146,33 @@ class Installer:
                 # executable; the actual runtime image is verified below.
                 assert name == 'baseline' and component in ('host', 'node')
                 continue
-            row = json.loads(self.commands.run('identity-' + name + '-' + component, [path, '_release_info'], timeout=30))
-            assert row['build']['source'] == version['info'].get('binarySource', version['info'].get('source'))
+            runtime = None
+            if component in ('host', 'node'):
+                # Dedicated session hosts report the runtime contract, not
+                # _release_info. Use the installation verifier's original
+                # role/platform/contract checks and retain the 30s ceiling.
+                raw = self.commands.run('runtime-' + name + '-' + component, [path, '_runtime_info'], timeout=30)
+                assert len(raw.encode()) <= 16 * 1024
+                runtime = json.loads(raw)
+                release = runtime['release']
+                owner = metadata['cli']['metadata']
+                expected_role = 'session-host' if component == 'host' else 'node-server'
+                assert release['schema'] == 1 and release['role'] == expected_role
+                assert 0 < len(release['version']) <= 64
+                assert release['platform'] == owner['platform']['os'] + '-' + owner['platform']['arch']
+                assert release['contract'] == owner['contract']
+                assert Path(runtime['executable']).resolve() == path.resolve()
+            if component == 'host':
+                row = runtime
+            else:
+                row = json.loads(self.commands.run('identity-' + name + '-' + component, [path, '_release_info'], timeout=30))
+                assert row['build']['source'] == version['info'].get('binarySource', version['info'].get('source'))
+                if component == 'node':
+                    assert row['build'] == metadata['cli']['metadata']['build']
             metadata[component] = dict(metadata=row, path=str(path), bytes=path.stat().st_size, sha256=digest(path))
+            if runtime is not None:
+                metadata[component]['runtimeContract'] = runtime
+                metadata[component]['sourceBoundByExactOriginalInstalledPackageMember'] = True
         assert metadata['cli']['metadata']['component'] == 'cli'
         assert metadata['gui']['metadata']['component'] == 'desktop-app'
         if name == 'candidate':
