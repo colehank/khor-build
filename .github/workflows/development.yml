@@ -210,7 +210,7 @@ jobs:
       group: ${{ (inputs.task == 'mobile-runtime' || inputs.task == 'ios-tools-check') && 'runtime-architecture-hosted-ios-runtime' || inputs.task == 'mobile-sdk' && 'runtime-architecture-hosted-mobile-sdk' || 'runtime-architecture-hosted-native' }}
       cancel-in-progress: false
     permissions: {}
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.task == 'mobile-runtime' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 240
     env:
       CARGO_BUILD_JOBS: '1'
