@@ -1,0 +1,4 @@
+/* The focused import page uses the app canvas and a single results viewport. */
+[data-import-entry]{border-radius:var(--radius-md)}
+[data-import-machine-list] [data-import-command]{flex:none;min-width:0}
+[data-import-machine-list] [data-import-command] svg{width:var(--affordance);height:var(--affordance)}
