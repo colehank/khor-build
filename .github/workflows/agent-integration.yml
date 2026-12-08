@@ -1,5 +1,5 @@
 name: Agent integration checks
-run-name: composer-transfer ${{ inputs.request_id }}
+run-name: session-import ${{ inputs.request_id }}
 on:
   workflow_dispatch:
     inputs:
@@ -37,16 +37,18 @@ jobs:
           mkdir evidence
           git -C snapshot show -s --format=%B HEAD > evidence/source.txt
       - uses: dtolnay/rust-toolchain@1.95.0
-      - name: Compile shared backend and check owned file delivery
+      - name: Check session import and read-only source admission
         run: |
           set -euo pipefail
           cd snapshot/source
           cargo update --workspace 2>&1 | tee ../../evidence/resolve.log
-          cargo test -p khor-gui-core --lib file_transfer:: -- --test-threads=1 2>&1 | tee ../../evidence/file-transfers.log
+          cargo test -p khor-node --lib session_import::tests -- --test-threads=1 2>&1 | tee ../../evidence/session-import.log
+          cargo test -p khor-node --lib observation_read::tests -- --test-threads=1 2>&1 | tee ../../evidence/observation-read.log
+          cargo test -p khor-acp --test session_catalog -- --test-threads=1 2>&1 | tee ../../evidence/catalog.log
           cargo test -p khor-gui-core --test command_tables 2>&1 | tee ../../evidence/command-tables.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: composer-transfer-backend
+          name: session-import-backend
           path: evidence
           retention-days: 7
