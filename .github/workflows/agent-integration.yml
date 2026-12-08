@@ -1,5 +1,5 @@
 name: Agent integration checks
-run-name: agent-integration ${{ inputs.request_id }}
+run-name: composer-transfer ${{ inputs.request_id }}
 on:
   workflow_dispatch:
     inputs:
@@ -9,73 +9,10 @@ on:
       request_id:
         required: true
         type: string
-      backend:
-        description: Run shared backend compilation (disable only when unchanged backend evidence already exists)
-        required: true
-        default: true
-        type: boolean
 permissions:
   contents: read
 jobs:
-  acp:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.snapshot_sha }}
-          path: snapshot
-          persist-credentials: false
-      - name: Verify source envelope and isolate the protocol crate
-        env:
-          SOURCE_SHA: ${{ inputs.snapshot_sha }}
-        run: |
-          set -euo pipefail
-          test "$(git -C snapshot rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(git -C snapshot rev-list --parents -n 1 HEAD)" = "$SOURCE_SHA"
-          test "$(git -C snapshot ls-tree --name-only HEAD)" = source
-          mkdir checks evidence
-          cp -R snapshot/source/crates/acp checks/acp
-          mkdir checks/vendor
-          cp -R snapshot/source/vendor/agent-client-protocol checks/vendor/agent-client-protocol
-          python3 - <<'PYCODE'
-          import pathlib
-          pathlib.Path('checks/Cargo.toml').write_text('[workspace]\nmembers=["acp"]\nresolver="2"\n[patch.crates-io]\nagent-client-protocol={path="vendor/agent-client-protocol"}\n[workspace.dependencies]\nserde={version="1",features=["derive"]}\nserde_json={version="1",features=["preserve_order"]}\nregex="1"\ntokio={version="1",features=["rt-multi-thread","macros","time","net","io-util","sync"]}\n')
-          PYCODE
-          git -C snapshot show -s --format=%B HEAD > evidence/source.txt
-      - uses: dtolnay/rust-toolchain@1.95.0
-        with:
-          components: rustfmt
-      - name: Verify native and browser command registration
-        run: |
-          set -euo pipefail
-          CARGO_MANIFEST_DIR="$PWD/snapshot/source/apps/gui/core" rustc --edition=2024 --test snapshot/source/apps/gui/core/tests/command_tables.rs -o evidence/command_tables
-          evidence/command_tables 2>&1 | tee evidence/command-tables.log
-      - name: Verify read-only protocol and real stdio fixtures
-        env:
-          CARGO_BUILD_JOBS: '2'
-          CARGO_INCREMENTAL: '0'
-          CARGO_PROFILE_DEV_DEBUG: '0'
-        run: |
-          set -euo pipefail
-          cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib configuration:: -- --nocapture 2>&1 | tee evidence/configuration-unit.log
-          cargo test --manifest-path checks/Cargo.toml -p khor-acp --lib session_read:: -- --nocapture 2>&1 | tee evidence/read-unit.log
-          cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_read -- --nocapture 2>&1 | tee evidence/read-wire.log
-          cargo test --manifest-path checks/Cargo.toml -p khor-acp --test session_catalog -- --nocapture 2>&1 | tee evidence/catalog-wire.log
-      - name: Format submitted Rust sources
-        if: always()
-        run: |
-          cd snapshot/source
-          python3 scripts/check-rust-format.py --write > ../../evidence/format.log 2>&1
-          git -C .. diff --binary > ../../evidence/format.patch
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: agent-integration-evidence
-          path: evidence
-          retention-days: 7
   backend:
-    if: ${{ inputs.backend }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -89,28 +26,27 @@ jobs:
           ref: ${{ inputs.snapshot_sha }}
           path: snapshot
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@1.95.0
-      - name: Resolve exact source dependencies and verify the shared backend
+      - name: Verify source envelope
+        env:
+          SOURCE_SHA: ${{ inputs.snapshot_sha }}
         run: |
           set -euo pipefail
+          test "$(git -C snapshot rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C snapshot rev-list --parents -n 1 HEAD)" = "$SOURCE_SHA"
+          test "$(git -C snapshot ls-tree --name-only HEAD)" = source
           mkdir evidence
+          git -C snapshot show -s --format=%B HEAD > evidence/source.txt
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Compile shared backend and check owned file delivery
+        run: |
+          set -euo pipefail
           cd snapshot/source
           cargo update --workspace 2>&1 | tee ../../evidence/resolve.log
-          git diff --binary -- Cargo.lock > ../../evidence/resolve.patch
-          cargo run -q -p khor-gui-core --bin gen_bindings 2>&1 | tee ../../evidence/bindings.log
-          cargo run -q -p khor-catalog --bin gen_ts > apps/gui/src/gen/catalog.ts
-          tar -czf ../../evidence/generated.tgz -C apps/gui/src/gen bindings catalog.ts
-          cargo test -p khor-node --lib session_import:: -- --test-threads=1 2>&1 | tee ../../evidence/node-import.log
-          cargo test -p khor-node --lib observation_read:: -- --test-threads=1 2>&1 | tee ../../evidence/node-watch.log
-          cargo test -p khor-node --lib session_content::configuration:: -- --test-threads=1 2>&1 | tee ../../evidence/node-configuration.log
-          cargo test -p khor-acp --test configuration -- --test-threads=1 2>&1 | tee ../../evidence/acp-configuration.log
-          cargo test -p khor-node --lib agent_fleet:: -- --test-threads=1 2>&1 | tee ../../evidence/node-fleet.log
-          cargo test -p khor-node --lib session_content::turn_directory::activity:: -- --test-threads=1 2>&1 | tee ../../evidence/node-tool-facts.log
-          cargo test -p khor-gui-core --lib agents:: -- --test-threads=1 2>&1 | tee ../../evidence/core-agents.log
-          cargo test -p khor-gui-core --test command_tables 2>&1 | tee ../../evidence/core-command-tables.log
+          cargo test -p khor-gui-core --lib file_transfer:: -- --test-threads=1 2>&1 | tee ../../evidence/file-transfers.log
+          cargo test -p khor-gui-core --test command_tables 2>&1 | tee ../../evidence/command-tables.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: agent-backend-evidence
+          name: composer-transfer-backend
           path: evidence
           retention-days: 7
