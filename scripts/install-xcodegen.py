@@ -15,7 +15,7 @@ archive_sha = "ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53"
 binary_sha = "a255b417def6b7104c3f2e4322d618388ddb05102a6130abbcedd46230249045"
 root = Path(sys.argv[1]).resolve()
 receipt = Path(sys.argv[2]).resolve()
-assert platform.system() == "Darwin" and platform.machine() == "x86_64"
+assert platform.system() == "Darwin" and platform.machine() in ("x86_64", "arm64")
 assert root.name == "ios-tools" and root.parent.name == "khor-builder"
 root.mkdir(mode=0o700, exist_ok=False)
 with urllib.request.urlopen(url, timeout=90) as response:
