@@ -1,0 +1,42 @@
+/* Shared list interaction surface. A tree changes only the surface inset. */
+[data-list-row] {
+  --list-row-fill: transparent;
+  --list-row-line: var(--border);
+  position: relative;
+  border-radius: 0;
+}
+[data-list-row]:not([data-list-row-inset]) {
+  background-color: var(--list-row-fill);
+}
+[data-list-row-inset] {
+  isolation: isolate;
+}
+[data-list-row-inset]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--list-row-inset, 0rem);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--list-row-fill);
+  border-radius: inherit;
+}
+[data-list-row]:not([data-narrow] *) {
+  border-radius: var(--radius-lg);
+}
+[data-list-row]:not([data-selected="true"]):not([data-narrow] *):hover {
+  --list-row-fill: var(--fill);
+}
+[data-list-row][data-selected="true"]:not([data-narrow] *) {
+  --list-row-fill: var(--fill-strong);
+}
+/* A selection/press replaces both touching separators. Handle the native
+   sibling rows and the measured wrappers owned by VirtualRows alike. */
+[data-list-row]:is(:active, [data-selected="true"]:not([data-narrow] *)),
+[data-list-row]:has(+ [data-list-row]:is(:active, [data-selected="true"]:not([data-narrow] *))),
+[data-virtual-list] > [data-index]:has(+ [data-index] [data-list-row]:is(:active, [data-selected="true"]:not([data-narrow] *))) [data-list-row]:last-child {
+  --list-row-line: transparent;
+}
+[data-list-row-separator] {
+  border-bottom-color: var(--list-row-line);
+}
