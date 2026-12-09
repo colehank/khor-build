@@ -190,9 +190,89 @@ def native_case():
     return result['exit']
 
 
+def cold_cases():
+    spec = importlib.util.spec_from_file_location('original_cold_fixture', CONTROL/'runtime-windows-live-fixture.py')
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    rows = []
+    for index in range(3):
+        fixture = None; row = dict(index=index,exit=1)
+        parent = PRIVATE/('cold-'+str(index)); parent.mkdir(mode=0o700)
+        report = REPORT/('cold-'+str(index)); report.mkdir(mode=0o700)
+        os.environ.update(UPGRADE_PRIVATE=str(parent),REPORT_DIR=str(report))
+        try:
+            fixture = module.Fixture(SOURCE/'scripts/check-desktop-installer.py')
+            fixture.program = PRIVATE/'selected/khor.exe'
+            fixture.env['KHOR_RUNTIME_INSTALL_SOURCE'] = str(fixture.program)
+            package = Path(os.environ['RUNNER_TEMP'])/'duplicate-serve-frozen-package'
+            os.environ['MSI_LIVE_STUB'] = str(package/CONFIG['members'][2]['name'])
+            fixture.store.mkdir(mode=0o700,exist_ok=True)
+            (fixture.store/'relays.json').write_text('{"relays":[],"only_mine":true}\n',encoding='utf-8')
+            # Two actual cold CLI entries, without serializing on readiness.
+            children = []
+            for attempt in range(2):
+                log = (fixture.root/('live-cold-'+str(attempt)+'-resident.private.log')).open('wb')
+                fixture.logs.append(log)
+                startup = subprocess.STARTUPINFO(); startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW; startup.wShowWindow = subprocess.SW_HIDE
+                child = subprocess.Popen([str(fixture.program),'serve'],cwd=fixture.home,env=fixture.env,
+                    stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=subprocess.CREATE_NEW_CONSOLE,startupinfo=startup)
+                born = birth(child._handle)
+                identity = fixture.identity(child.pid,physical=False)
+                if identity is not None: fixture.adopt(identity)
+                else: identity = dict(pid=child.pid,birth=born,image=str(fixture.program))
+                fixture.keepers.append((child,identity)); children.append((child,identity))
+            node = fixture.resident(CONFIG['currentServerSHA256'],dedicated=True)
+            time.sleep(1)
+            live = [fixture.identity(p.pid,physical=False) for p,_ in children]
+            active = [value for value in live if value is not None]
+            registered = (fixture.store/'serve.pid').read_text()
+            parents = fixture.process_parents()
+            nodes = []
+            for pid, owner in parents.items():
+                if owner not in {p.pid for p,_ in children}: continue
+                value = fixture.identity(pid,physical=False)
+                if value is None or Path(value['image']).name.lower() != 'khor-server.exe': continue
+                assert fixture.root.resolve() in Path(value['image']).resolve().parents
+                value = fixture.identity(pid); assert value['sha256'] == CONFIG['currentServerSHA256']
+                fixture.adopt(value); nodes.append(value)
+            row.update(launched=[dict(pid=p.pid,birth=v['birth'],exit=p.poll())for p,v in children],
+                activeKeepers=active,recordedKeeper=registered,resident=node,liveOwnedNodes=nodes,
+                residentParent=parents.get(node['pid']))
+            fixture.client = fixture.browser(); pair = fixture.open_pair('cold-'+str(index))
+            chat = fixture.chat(fixture.client,pair['dialog']); ask = fixture.pending(fixture.client,chat,'cold-'+str(index))
+            with fixture.client.attach(pair['terminal']) as view: fixture.echo(fixture.client,view,'ColdOwnership'+str(index))
+            approval = fixture.finish(fixture.client,chat,ask)
+            row.update(pair=pair,onceOnlyApproval=approval,realPtyAndAcpPassed=True,
+                receiptMatchesSoleLiveKeeper=len(active)==1 and int(registered.strip())==active[0]['pid'])
+            fixture.record('concurrent_cold_registration_observed',**row)
+            assert len(active) == len(nodes) == 1 and nodes[0] == node
+            assert parents[node['pid']] == active[0]['pid']
+            assert row['receiptMatchesSoleLiveKeeper'], 'Concurrent cold serve published the losing keeper PID'
+            row['exit'] = 0
+        except BaseException as error:
+            row.update(errorType=type(error).__name__,stack=traceback.format_tb(error.__traceback__))
+        finally:
+            errors = []
+            if fixture is not None:
+                for _, identity in fixture.keepers:
+                    try: fixture.stop(identity)
+                    except BaseException as error: errors.append(dict(phase='stop_keeper',errorType=type(error).__name__))
+                fixture.program = None
+                try: fixture.close()
+                except BaseException as error: errors.append(dict(phase='owned_close',errorType=type(error).__name__))
+            row['ownedCleanupPassed'] = fixture is not None and not errors
+            if errors: row.update(exit=1,cleanupErrors=errors)
+            rows.append(row)
+    os.environ.update(UPGRADE_PRIVATE=str(PRIVATE),REPORT_DIR=str(REPORT))
+    write('cold-results.json',dict(rows=rows,exit=0 if all(r['exit']==0 for r in rows)else 1,
+        allThreeOriginalColdStartsRequired=True,noMsiOrCompilerExecuted=True,wholeGoalComplete=False))
+    return 0 if all(r['exit']==0 for r in rows)else 1
+
+
 if __name__ == '__main__':
     if sys.argv[1:] == ['--native-case']:
-        raise SystemExit(native_case())
+        hot = native_case()
+        cold = cold_cases()
+        raise SystemExit(0 if hot == cold == 0 else 1)
     before = prepare()
     startup = subprocess.STARTUPINFO(); startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW; startup.wShowWindow = subprocess.SW_HIDE
     with (PRIVATE/'controller.stdout.private').open('xb') as out, (PRIVATE/'controller.stderr.private').open('xb') as err:
