@@ -108,7 +108,7 @@ class UnreadyFault:
         self.result = dict(exit=1, initialSelection=initial, selectionPath=str(self.selection),
             expectedStartupBudgetSeconds=30, candidateDiscoveryLimitSeconds=85,
             productionTimeoutObservationLimitSeconds=85, noTestKillOrProductReplyReplacement=True,
-            validInjectionConfirmed=False, wholeGoalComplete=False, samples=[])
+            validInjectionConfirmed=False, wholeGoalComplete=False, samples=[], candidateObservations=[])
         self.thread = threading.Thread(target=self._observe, name='owned-unready-node-injection')
 
     def arm(self):
@@ -129,6 +129,7 @@ class UnreadyFault:
             target = None
             protected = set(fixture.protected) | set(fixture.owned) | {os.getpid(), self.keeper['pid']}
             runtime = (fixture.root / 'runtime').resolve(strict=True)
+            observed_candidates = set()
             while time.monotonic() < deadline and not self.aborted.is_set():
                 fixture.same(self.keeper, physical=False)
                 parents = fixture.process_parents()
@@ -140,6 +141,22 @@ class UnreadyFault:
                         continue
                     path = Path(row['image']).resolve()
                     if path.name.lower() == 'khor-server.exe' and path.is_relative_to(runtime):
+                        selection = read_selection(self.selection)
+                        key = (row['pid'], row['birth'])
+                        if key not in observed_candidates:
+                            assert len(observed_candidates) < 64
+                            observed_candidates.add(key)
+                            self.result['candidateObservations'].append(dict(candidate=row,
+                                selection=selection, monotonic=time.monotonic(),
+                                eligiblePendingGeneration=selection['ready'] == self.old_ready
+                                    and selection['pending'] is not None))
+                            self._checkpoint()
+                        assert selection['ready'] == self.old_ready, \
+                            'Candidate readiness was committed before the injection could be established'
+                        # Runtime image inspection also starts short-lived server
+                        # children. Admit only the actual pending generation.
+                        if selection['pending'] is None:
+                            continue
                         target = dict(row, bytes=self.expected_node['bytes'], sha256=self.expected_node['sha256'])
                         break
                 if target is not None:
@@ -147,11 +164,11 @@ class UnreadyFault:
                 time.sleep(.005)
             assert target is not None and not self.aborted.is_set(), 'No eligible owned candidate observed'
             before = read_selection(self.selection)
+            self.result.update(target=target, keeper=self.keeper, selectionBeforePause=before,
+                protectedPids=sorted(protected), candidateFirstObservedMonotonic=time.monotonic())
             assert before['ready'] == self.old_ready and before['pending'] is not None, \
                 'Injection was too late: candidate no longer pending'
             assert before['pending']['images']['server'] is not None
-            self.result.update(target=target, keeper=self.keeper, selectionBeforePause=before,
-                protectedPids=sorted(protected), candidateFirstObservedMonotonic=time.monotonic())
             pause = OwnedPause(target, self.keeper, fixture.root, protected, 'owned-khor-unready-node')
             pause.pause()
             fixture.adopt(target)
