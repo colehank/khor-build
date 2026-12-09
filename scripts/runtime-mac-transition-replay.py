@@ -168,6 +168,64 @@ def remaining_private_processes():
     return found
 
 
+OBSERVER = r'''import base64,json,os,re,runpy,signal,sys,time
+from pathlib import Path
+driver=Path(sys.argv[1]).resolve()
+headless=Path(os.environ["KHOR_TRANSITION_SOURCE"])/"scripts/check-headless-install.py"
+trace=Path(os.environ["REPLAY_EVENT_TRACE"])
+def stop(signum,frame):
+ raise TimeoutError("original transition command budget expired")
+def record(event,**values):
+ row=dict(event=event,monotonic=time.monotonic(),**values)
+ with trace.open("a",encoding="utf-8")as out:out.write(json.dumps(row)+"\n")
+def profile(frame,event,value):
+ if event!="return":return
+ name=frame.f_code.co_name
+ if frame.f_code.co_filename==str(driver):
+  local=frame.f_locals
+  if name=="host_info"and isinstance(value,list):
+   record("host_identity",session=local["session"],identity=value)
+  elif name=="wait_resident"and isinstance(value,tuple):
+   record("resident_identity",identity=value)
+  elif name=="generation"and value is not None:
+   record("pty_generation",session=local["session"],generation=value)
+  elif name=="wait_tick"and isinstance(value,int):
+   record("pty_tick",session=local["view"]["id"],minimum=local["minimum"],latest=value)
+  elif name=="pending"and isinstance(value,int):
+   record("pending_approval",session=local["view"]["id"],label=local["label"],ask=value)
+  elif name=="finish":
+   record("approval_finish_return",session=local["view"]["id"],ask=local["ask"])
+  elif name=="install":
+   record("install_return",label=local["label"],bundle=str(local["bundle"]))
+  elif name=="proc_start"and value is not None:
+   caller=frame.f_back
+   keeper=caller.f_locals.get("keeper")if caller else None
+   if keeper is not None and local["pid"]==keeper.pid:
+    record("keeper_identity",pid=local["pid"],birth=value)
+ elif frame.f_code.co_filename==str(headless)and name=="api":
+  operation=frame.f_locals["operation"]
+  arguments=frame.f_locals["arguments"]
+  session=arguments.get("id")
+  if operation=="chat_respond":
+   record("approval_response_return",session=session,ask=arguments["ask"])
+  elif operation=="chat_poll"and isinstance(value,dict):
+   frames=[dict(index=i,kind=row["kind"],ask=row.get("ask"),stop=row.get("stop"))
+           for i,row in enumerate(value["frames"])if row["kind"]in["elicit","elicit_answered","turn"]]
+   if frames:record("approval_frames",session=session,since=arguments.get("since"),next=value["next"],gone=value["gone"],frames=frames)
+  elif operation=="term_stream"and isinstance(value,dict):
+   raw=base64.b64decode(value["bytes"])
+   ticks=sorted(set(int(v)for v in re.findall(rb"signed-tick:(\d+)",raw)))
+   if ticks:record("observed_output_ticks",session=session,since=arguments.get("since"),seq=value["seq"],gone=value["gone"],ticks=ticks)
+signal.signal(signal.SIGTERM,stop)
+sys.argv=sys.argv[1:]
+sys.setprofile(profile)
+try:
+ runpy.run_path(str(driver),run_name="__main__")
+finally:
+ sys.setprofile(None)
+'''
+
+
 code = 1
 os.umask(0o077)
 assert platform.system() == "Darwin" and platform.machine() == "x86_64"
@@ -274,7 +332,10 @@ try:
         path = PRIVATE / "images" / name
         checked("inspect-" + name, [str(path), "_runtime_info"], 20)
         actual = json.loads((PRIVATE / ("inspect-" + name + ".stdout.log")).read_text())
-        assert actual == family["images"][name]["runtime"]
+        save("actual-runtime-info-" + name + ".json", actual)
+        assert set(actual) == {"release", "executable"}
+        assert actual["release"] == family["images"][name]["runtime"]["release"]
+        assert Path(actual["executable"]).resolve() == path.resolve()
     assert sha(PRIVATE / "inputs/trust/original.pub") == trust["originalPublicKeySHA256"] == before["crates/update/updater.pub"]["sha256"]
     assert sha(PRIVATE / "inputs/trust/fixture.pub") == trust["fixturePublicKeySHA256"]
     for pin in CONFIG["producerConfig"]["baselineAssets"]:
@@ -285,11 +346,10 @@ try:
                                   originalArtifacts=CONFIG["artifacts"], candidateFamily=family, fixtureTrust=trust,
                                   exactOldAndCurrentInputsReused=True, noProductBuild=True, noPrivateSigningKeyRead=True))
     wrapper = PRIVATE / "run-original-transition.py"
-    wrapper.write_text("import runpy,signal,sys\n"
-                       "def stop(signum,frame):\n raise TimeoutError('original transition command budget expired')\n"
-                       "signal.signal(signal.SIGTERM,stop)\n"
-                       "sys.argv=sys.argv[1:]\nrunpy.run_path(sys.argv[0],run_name='__main__')\n", encoding="utf-8")
-    environment.update(KHOR_TRANSITION_SOURCE=str(SOURCE), KHOR_LAB_FAILED_BOOT="1", PYTHONPATH=str(SOURCE / "scripts"))
+    wrapper.write_text(OBSERVER, encoding="utf-8")
+    result["observerSHA256"] = sha(wrapper)
+    environment.update(KHOR_TRANSITION_SOURCE=str(SOURCE), KHOR_LAB_FAILED_BOOT="1", PYTHONPATH=str(SOURCE / "scripts"),
+                       REPLAY_EVENT_TRACE=str(REPORT / "observed-live-events.jsonl"))
     checked("actual-original-three-transitions", [sys.executable, "-B", "-S", str(wrapper), str(driver),
             str(PRIVATE / "inputs/baseline"), str(PRIVATE / "inputs/candidate"), str(PRIVATE / "inputs/acp-stub"),
             str(PRIVATE / "transition")], CONFIG["transitionTimeoutSeconds"])

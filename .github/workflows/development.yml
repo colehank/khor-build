@@ -146,7 +146,11 @@ jobs:
           from pathlib import Path
           root = Path("control/scripts")
           for name in ["runtime-mac-transition-replay.py", "runtime-mac-live-transition-v2.py"]:
-              ast.parse((root / name).read_text(), feature_version=(3, 8))
+              tree = ast.parse((root / name).read_text(), feature_version=(3, 8))
+              if name == "runtime-mac-transition-replay.py":
+                  observer = next(n.value.value for n in tree.body if isinstance(n, ast.Assign)
+                                  and any(isinstance(t, ast.Name) and t.id == "OBSERVER" for t in n.targets))
+                  ast.parse(observer, feature_version=(3, 8))
           config = json.loads((root / "runtime-mac-transition-replay.json").read_text())
           assert config["source"] == "6e528fce85fd156126592f74e729da377c5e7b0d"
           assert config["tree"] == "3a2b7b42964548cfa183f5ef059b72f80123b7b0"
