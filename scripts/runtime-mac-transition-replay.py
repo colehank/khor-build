@@ -193,6 +193,8 @@ def profile(frame,event,value):
    record("pty_tick",session=local["view"]["id"],minimum=local["minimum"],latest=value)
   elif name=="pending"and isinstance(value,int):
    record("pending_approval",session=local["view"]["id"],label=local["label"],ask=value)
+  elif name=="chat"and isinstance(value,dict):
+   record("chat_view_ready",session=value["id"],created=local["opened"],gone=local["state"]["gone"])
   elif name=="finish":
    record("approval_finish_return",session=local["view"]["id"],ask=local["ask"])
   elif name=="install":
@@ -211,7 +213,7 @@ def profile(frame,event,value):
   elif operation=="chat_poll"and isinstance(value,dict):
    frames=[dict(index=i,kind=row["kind"],ask=row.get("ask"),stop=row.get("stop"))
            for i,row in enumerate(value["frames"])if row["kind"]in["elicit","elicit_answered","turn"]]
-   if frames:record("approval_frames",session=session,since=arguments.get("since"),next=value["next"],gone=value["gone"],frames=frames)
+   if frames:record("approval_frames",session=session,since=arguments.get("since"),next=value["next"],gone=value["gone"],frameCount=len(value["frames"]),frames=frames)
   elif operation=="term_stream"and isinstance(value,dict):
    raw=base64.b64decode(value["bytes"])
    ticks=sorted(set(int(v)for v in re.findall(rb"signed-tick:(\d+)",raw)))

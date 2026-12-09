@@ -275,7 +275,7 @@
       ]
     }
   },
-  "liveDriverSHA256": "1b87e327422aba3c3e9d21eadbbdd9e669c61fd5472cf29d44e1adb1284eecd4",
+  "liveDriverSHA256": "f7445de626f08a622fbc3e2a295c744ec8dbf51e69f33cfc9cc668adbd30bc61",
   "candidateImageSHA256": "6bd9ba3f41b43d30ca84140ddb70e717bedbf3de0704d0c195b5b057e15bca14",
   "canonicalSourceSHA256": {
     "scripts/install.sh": "c18732b4d508fd27da5ba3645976abecd566507eeb8bd91b9f42edcf34efd761",

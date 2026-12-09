@@ -212,7 +212,10 @@ with tempfile.TemporaryDirectory(dir=output) as directory, socket.socket() as re
 
     def chat(client, session):
         view = {"id": session, "lease": client.api("attachment_begin", id=session, kind="chat")}
-        assert client.api("chat_open", **view) is True
+        opened = client.api("chat_open", **view)
+        assert isinstance(opened, bool)
+        state = client.api("chat_poll", since=0, **view)
+        assert state["gone"] is False
         return view
 
     def wait_frame(client, view, cursor, kind, after=None):
