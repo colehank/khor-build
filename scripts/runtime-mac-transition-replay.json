@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
+  "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
+  "trackedFiles": 3576,
+  "producerRun": 48149677129,
+  "producerBuilder": "92716ec43f3ec85ad1d092a6336f987e4afc7ad0",
+  "producerSnapshot": "f9a05f6af93cef9a01ad0af10bf63fe5e15cc2ee",
+  "producerConfig": {
+    "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
+    "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
+    "baselineTag": "v0.2.0-rc.35",
+    "baselineSource": "8b70a1e9935952ba594dcb8faf83f772cc3cc2b8",
+    "candidateTag": "v0.2.0-rc.900002",
+    "candidateBuild": "900002",
+    "originalLinuxDriverSHA256": "62981ea58f04234232311c32345639c1f5cf78e2948a84864c4c9779970cfb1e",
+    "baselineAssets": [
+      {
+        "name": "khor-macos-arm64.gz",
+        "digest": "sha256:4137182dc77864731452410a6dafd20738e3f635245882522308c7d5048d96b2",
+        "size": 71068736,
+        "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-macos-arm64.gz"
+      },
+      {
+        "name": "khor-macos-x86_64.gz",
+        "digest": "sha256:0dda5166f7c61f78b0a2c8dfbef860bc440c97b11abf457023f3dccd607a9ba0",
+        "size": 75290733,
+        "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-macos-x86_64.gz"
+      },
+      {
+        "name": "khor-release.json",
+        "digest": "sha256:fa71f3953a7bff941fa8efc31ee612ff1a9e4d0534cec5e7443bc2737a5930ca",
+        "size": 7997,
+        "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-release.json"
+      },
+      {
+        "name": "khor-release.json.sig",
+        "digest": "sha256:fe62c4b0d8490144e66b0bd83270b8d8af95445cf96cf36d8d02a12ed450eec2",
+        "size": 432,
+        "url": "https://github.com/colehank/khor/releases/download/v0.2.0-rc.35/khor-release.json.sig"
+      }
+    ],
+    "formalSignedCandidateQualified": false
+  },
+  "artifacts": {
+    "runtime-mac-transition-evidence": {
+      "id": 16235425520,
+      "name": "runtime-mac-transition-evidence",
+      "bytes": 1299998,
+      "sha256": "bd108e9c9ebe0b207ef7eca98b04def777c5c8c520732d0981cc61517672f5f6",
+      "members": [
+        {
+          "name": "commands.json",
+          "bytes": 6434,
+          "sha256": "cf9932f81d8ae32c3a710cc8ec15efca79a37c6fd6afc5a3363ee94181dabbe9"
+        },
+        {
+          "name": "environment.json",
+          "bytes": 256,
+          "sha256": "e16832a69f034569ae1d685f4bdf2d337a6d564b9844678b2dcf2c22dc4152e0"
+        },
+        {
+          "name": "candidate-family.json",
+          "bytes": 6821,
+          "sha256": "332ade642a20f9f8dd5ed6080e666592cf84187ce33285b8bd19af115ae96d98"
+        },
+        {
+          "name": "fixture-trust.json",
+          "bytes": 281,
+          "sha256": "d7240e578bc3b8cf96389f3a06b9f9d70bd6a61aeee23fd99d06e74b5be40b46"
+        },
+        {
+          "name": "logs/runtime-transition-private-acp-stub.stderr.log",
+          "bytes": 3658,
+          "sha256": "0645fbd859088de13230abb9b2eab0568a678366b4f51dda83e6df48b1effd90"
+        },
+        {
+          "name": "logs/runtime-transition-private-actual-cross-version-transition.stderr.log",
+          "bytes": 542,
+          "sha256": "c49f3fcafbf1c428ca6f54e81ec871a63465e5c8dc91bc653f72d9d870396a04"
+        },
+        {
+          "name": "logs/runtime-transition-private-acp-stub.stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "logs/runtime-transition-private-actual-cross-version-transition.stdout.log",
+          "bytes": 97,
+          "sha256": "276c3f2ae91de63692b90f0a1d8ef1088e56c9b1d79789b531ff380584405640"
+        },
+        {
+          "name": "logs/runtime-transition-private-actual-current-agent.stderr.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "logs/runtime-transition-private-actual-current-frontend.stderr.log",
+          "bytes": 15302,
+          "sha256": "7306edb2d351bda28689ff6d475fec0aacc5e272ad3334c755a7e428bf007dcd"
+        },
+        {
+          "name": "logs/runtime-transition-private-actual-current-frontend.stdout.log",
+          "bytes": 79862,
+          "sha256": "5c4fdc0859f9729b4ffce95e2cd726730d78b46b4497a7da2da00c9862350c4f"
+        },
+        {
+          "name": "logs/runtime-transition-private-actual-current-agent.stdout.log",
+          "bytes": 112,
+          "sha256": "8aa9eae42dcdc1128fc28112ba28d8c09856ca973f0e4b38b2fdfb60c97c8a30"
+        },
+        {
+          "name": "logs/runtime-transition-private-agent-dependencies.stdout.log",
+          "bytes": 324,
+          "sha256": "81a023547455cf3444668370e075cfa3ea85f32cea7d30b3e45d2048239fe47c"
+        },
+        {
+          "name": "logs/runtime-transition-private-agent-dependencies.stderr.log",
+          "bytes": 93,
+          "sha256": "9c06cf1a9709d4e19ec0a9b7488f4d9a8ea575baf77ab26cfe28e8c863cc376c"
+        },
+        {
+          "name": "logs/runtime-transition-private-build-khor-server.stderr.log",
+          "bytes": 12782,
+          "sha256": "d49243a8e9dae7ab5d87bac57691069483b482b9915b999deb34b3025c072a0a"
+        },
+        {
+          "name": "logs/runtime-transition-private-build-khor-server.stdout.log",
+          "bytes": 695826,
+          "sha256": "be7a387994e6caadbdd88c626c559e3747ad2c84f887101f5c3d72cb6dfc2c5a"
+        },
+        {
+          "name": "logs/runtime-transition-private-build-khor-session-host.stderr.log",
+          "bytes": 27774,
+          "sha256": "c71cbb96594af78e04071ded57d1a527a50c599af614f65a30cdbefba566513c"
+        },
+        {
+          "name": "logs/runtime-transition-private-build-khor-session-host.stdout.log",
+          "bytes": 640328,
+          "sha256": "ebe8e6294548ffc262562a896149360e4779f32ba90150468876395b35738a3c"
+        },
+        {
+          "name": "logs/runtime-transition-private-build-khor.stderr.log",
+          "bytes": 1577,
+          "sha256": "34fd14a639193c4d508a676997b7ca91caf460039c09a91cb3f6c9f5a4a59efc"
+        },
+        {
+          "name": "logs/runtime-transition-private-build-khor.stdout.log",
+          "bytes": 695838,
+          "sha256": "ff2ad8ffb799dbc9994b35614a333043e474f80b90a24caa18b2fb367df0cb02"
+        },
+        {
+          "name": "logs/runtime-transition-private-gui-dependencies.stderr.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "logs/runtime-transition-private-gui-dependencies.stdout.log",
+          "bytes": 235,
+          "sha256": "584f9179c71d195d09ea5bce73f65a2f74965ea4e79c5842a3d12235d2b4a932"
+        },
+        {
+          "name": "logs/runtime-transition-private-retire-frontend-compiler-cache.stderr.log",
+          "bytes": 51,
+          "sha256": "2567b9a08c8d681a47f9de8ec955cb028486dd0080dc79423278ada8eca0aa0f"
+        },
+        {
+          "name": "logs/runtime-transition-private-retire-frontend-compiler-cache.stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "logs/transition-install-initial.log",
+          "bytes": 923,
+          "sha256": "190a004e626a20a936af0c05d6fecaf70c7387150897d9d1bdbfcd7cce3f9f7d"
+        },
+        {
+          "name": "logs/transition-owned-quit.log",
+          "bytes": 40,
+          "sha256": "0ac2e09cc05ca586159c25c0c978bb86a1934c1b84ba8c44df2c42019161da67"
+        },
+        {
+          "name": "logs/transition-resident.log",
+          "bytes": 128,
+          "sha256": "9083c972643189421197826c89eac33ff9c53f669e45182e9e3e933f818754e5"
+        },
+        {
+          "name": "official-baseline.json",
+          "bytes": 600,
+          "sha256": "66eade4cc5946f71aa86b0e3bd180db1e07b4fcc51e96688e0e3656b540bfb44"
+        },
+        {
+          "name": "physical-inputs.json",
+          "bytes": 1534,
+          "sha256": "df2b64ec8365d0731dcbf6a88e73cea93666002c087d792b12a2a222ad6239cb"
+        },
+        {
+          "name": "result.json",
+          "bytes": 1220,
+          "sha256": "8dc33066e250aab2998429b5dfc52c959ff43df065a348ede0bc1953228a29fa"
+        },
+        {
+          "name": "source-after.json",
+          "bytes": 1048184,
+          "sha256": "fe87ac76a4e0d67ffb2de48c90afa0f7efb3d52c518b6598ac08cd63fee53955"
+        },
+        {
+          "name": "source-before.json",
+          "bytes": 1048492,
+          "sha256": "ed55bc9177864a80d4e8b516958c9379cfb2d0b669b50da6530b14874d2cd34a"
+        },
+        {
+          "name": "source-changes-before-restore.json",
+          "bytes": 2096374,
+          "sha256": "d81e641928bec670c96c337754395a5dd420e636e713815749228a66aba3d5f8"
+        }
+      ]
+    },
+    "runtime-mac-transition-fixture-physical-inputs-not-release": {
+      "id": 16234148858,
+      "name": "runtime-mac-transition-fixture-physical-inputs-not-release",
+      "bytes": 297783193,
+      "sha256": "6023f6b7beb7fd04386143d625f7fb4909cd7f54a4d2be7e278957062e978849",
+      "members": [
+        {
+          "name": "acp-stub",
+          "bytes": 3066136,
+          "sha256": "d0ac955985e67fedc6f3cdde02a11fd2e3d03da6b0c829af512d1b0df709cb53"
+        },
+        {
+          "name": "baseline/khor-release.json",
+          "bytes": 7997,
+          "sha256": "fa71f3953a7bff941fa8efc31ee612ff1a9e4d0534cec5e7443bc2737a5930ca"
+        },
+        {
+          "name": "baseline/khor-macos-x86_64.gz",
+          "bytes": 75290733,
+          "sha256": "0dda5166f7c61f78b0a2c8dfbef860bc440c97b11abf457023f3dccd607a9ba0"
+        },
+        {
+          "name": "baseline/khor-release.json.sig",
+          "bytes": 432,
+          "sha256": "fe62c4b0d8490144e66b0bd83270b8d8af95445cf96cf36d8d02a12ed450eec2"
+        },
+        {
+          "name": "candidate/khor-macos-x86_64.gz",
+          "bytes": 219414168,
+          "sha256": "68b71e8937ccfb474cd82db99c2a40856614cd1be6f5fcba1fde5627a3962e4b"
+        },
+        {
+          "name": "candidate/khor-macos-x86_64.gz.sig",
+          "bytes": 408,
+          "sha256": "3ee38e16dc51b5c609e8019b932d51b700ae48f602a17559602128078c4cfe10"
+        },
+        {
+          "name": "candidate/khor-release.json",
+          "bytes": 1169,
+          "sha256": "26889f41b9db4da2083d8a396986ee96f3b9ff31b584c6e219bee5ee96427895"
+        },
+        {
+          "name": "candidate/khor-release.json.sig",
+          "bytes": 404,
+          "sha256": "fbfec84d5c274444b7a9185bd9cc7c730e73d66e7c866ddcf8fac85d29eca7a3"
+        },
+        {
+          "name": "trust/fixture.pub",
+          "bytes": 152,
+          "sha256": "4dc6508a0d2e036e159ae87f6e29173296bfe2ca507fd8eeb57aa895c6e09af9"
+        },
+        {
+          "name": "trust/original.pub",
+          "bytes": 152,
+          "sha256": "a0f1c87cbfbd583d0453897f6fdbc70f40b5ab867856b68e34b5a2fb84ba27ca"
+        }
+      ]
+    }
+  },
+  "liveDriverSHA256": "1b87e327422aba3c3e9d21eadbbdd9e669c61fd5472cf29d44e1adb1284eecd4",
+  "candidateImageSHA256": "6bd9ba3f41b43d30ca84140ddb70e717bedbf3de0704d0c195b5b057e15bca14",
+  "canonicalSourceSHA256": {
+    "scripts/install.sh": "c18732b4d508fd27da5ba3645976abecd566507eeb8bd91b9f42edcf34efd761",
+    "scripts/check-headless-install.py": "93dd27c435da84cb26227cbfbc16588729524f7d4c7bd48d53b5d1832a7bc65b",
+    "scripts/release_manifest.py": "61309e2e241a1eef4c7586ca000b7e41ffed44cf62b807e43cd08d0d56c66c91"
+  },
+  "minimumDiskBytes": 21474836480,
+  "runningMinimumDiskBytes": 10737418240,
+  "minimumAvailableMemoryBytes": 2147483648,
+  "transitionTimeoutSeconds": 780,
+  "cleanupGraceSeconds": 60,
+  "noProductBuild": true,
+  "originalUpgradeDowngradeFailedBootAssertionsRequired": true,
+  "actualAgentIdentityRequired": true,
+  "formalSignedCandidateQualified": false,
+  "actualInstalledFileOpenBusyQualified": false,
+  "resourceQualified": false,
+  "wholeGoalComplete": false
+}
