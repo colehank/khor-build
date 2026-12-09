@@ -289,6 +289,9 @@ class Fixture:
                 socket.create_connection(("127.0.0.1", self.port), timeout=0.25).close()
                 if dedicated:
                     assert path.name.lower() == "khor-server.exe"
+                if self.config.get("observeResidentRoles", False):
+                    roles = runpy.run_path(str(Path(__file__).with_name("windows-resident-roles.py")))
+                    roles["observe"](self, row)
                 return row
             except (FileNotFoundError, KeyError, ValueError, ConnectionError, TimeoutError):
                 return None

@@ -1,0 +1,27 @@
+name: Runtime Windows resident role observer
+on:
+  push:
+    branches: [verify/runtime-windows-resident-roles-20261209]
+permissions:
+  contents: read
+jobs:
+  native-observer:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Observe actual private process chains and fail closed on invalid bindings
+        shell: pwsh
+        run: |
+          python -B -S scripts/windows-resident-role-boundaries.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: resident-role-boundaries
+          path: ${{ runner.temp }}/resident-role-boundaries-evidence
+          if-no-files-found: error
+          retention-days: 7
