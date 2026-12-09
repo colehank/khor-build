@@ -1,33 +1,33 @@
 {
   "schema": 1,
-  "source": "dea044abf10d6ab4069d6030ca55c3f2d0ded750",
-  "tree": "d3058b08a3c1a6a87e3dff7ccc21e9f121c20e84",
-  "trackedFiles": 3576,
-  "producerRun": 48228778433,
-  "producerBuilder": "29fb23bbace0b41cf50d0782d3e751daf7f7c675",
-  "producerSnapshot": "cf3416cde663c3693288b48685f8d4e13c477dbf",
-  "packageBuildSource": "ebf4fdf940a98ecdb3d7880247e36fea2a7c90ad",
+  "source": "549a13b6b8452d6b359384b0d7c8f1933efc3150",
+  "tree": "6c9b4c02902130447d45a242c6418853732e5312",
+  "trackedFiles": 3581,
+  "producerRun": 48367067951,
+  "producerBuilder": "6eac0e02a8dcf3e6567a50127b39ba86aa7bba22",
+  "producerSnapshot": "99561a655372374a287ad4fe0382a21958d54950",
+  "packageBuildSource": "b103c59a1e16ddd560bc34f08de53cd7e9d086ab",
   "artifact": {
-    "id": 16264070883,
+    "id": 16338873166,
     "name": "windows-package-installed-test-package",
-    "bytes": 365759583,
-    "sha256": "ccdf6cbea275e40c89e58e2294d2a32b3e9188c4ee76c5b219527ddf9260c69d"
+    "bytes": 366025823,
+    "sha256": "195a5604996293255941be7a43f95f7df88f430f1d572b0ece630026e97e5828"
   },
   "members": [
     {
       "name": "desktop-product/khor-windows-x86_64.msi",
-      "bytes": 361791488,
-      "sha256": "f77842e034be95c1cc2fed2cd92730a8bb615cffa4f40a6bb18de6109e5b2b10"
+      "bytes": 362057728,
+      "sha256": "162d175a189880f5cedb338d0c4cad6968c0270b4e988cc5ac23fbdb74444292"
     },
     {
       "name": "desktop-product/receipt.json",
       "bytes": 1099,
-      "sha256": "10f5427512e7b14d472cacfd711491dff7bbfe98837a07fcf667cac84c58b1a6"
+      "sha256": "d133a37b2a72cbec35f7815208eb9fbbfb2a8ccebaa16be47cde70f22c769aca"
     },
     {
       "name": "target/x86_64-pc-windows-msvc/release/acp-stub.exe",
       "bytes": 3966464,
-      "sha256": "c828b3ec4a220cf61b4790dadef59f78bf51231d5599491a3b089d042249a47b"
+      "sha256": "5f8c03ad496acd741e70e8a17f730908a9ccb0f0084356a64dfe764ead1dc9f4"
     }
   ],
   "baselineTag": "v0.2.0-rc.35",
@@ -82,16 +82,17 @@
   "controlledNativeRestartDeclared": true,
   "automaticNativeHandoverQualified": false,
   "oldCliSHA256": "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-  "currentCliSHA256": "c95a22a9e669a01e479774f638a5704e2fbd12f0e258dbadb84b9ce35462d080",
-  "currentServerSHA256": "d918c18dfe6bf1f67e3ccd1ae9334fdda62571a189adb8ab0a0c5226b613a7b7",
-  "currentHostSHA256": "92a0a9a4036f1ef2dda506ea14663e62440a78a4ea70d913229cb8cd2e299e9e",
+  "currentCliSHA256": "ca4dc62e436f37a8ebd4144ffeb73acc8e398485c7028dfb380c0d482de2bad7",
+  "currentServerSHA256": "c57080ae4730d3d04cd04ee0f72ebd376ca2a26cac06599edd5d3dff36cfdac1",
+  "currentHostSHA256": "f2e013dd4a55da0946bccedab67c935b5fb65d4cd884dd1e21bc62e05b88def0",
   "permittedResidentSHA256": [
     "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-    "c95a22a9e669a01e479774f638a5704e2fbd12f0e258dbadb84b9ce35462d080",
-    "d918c18dfe6bf1f67e3ccd1ae9334fdda62571a189adb8ab0a0c5226b613a7b7"
+    "ca4dc62e436f37a8ebd4144ffeb73acc8e398485c7028dfb380c0d482de2bad7",
+    "c57080ae4730d3d04cd04ee0f72ebd376ca2a26cac06599edd5d3dff36cfdac1"
   ],
   "permittedHostSHA256": [
     "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-    "92a0a9a4036f1ef2dda506ea14663e62440a78a4ea70d913229cb8cd2e299e9e"
-  ]
+    "f2e013dd4a55da0946bccedab67c935b5fb65d4cd884dd1e21bc62e05b88def0"
+  ],
+  "observeResidentRoles": true
 }
