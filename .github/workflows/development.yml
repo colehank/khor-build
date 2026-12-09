@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, windows-readiness-unit, windows-persistent-selection-unit]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, windows-split-check, windows-readiness-unit, windows-persistent-selection-unit, windows-catalog-availability-unit]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -59,7 +59,7 @@ jobs:
           path: source
           persist-credentials: false
       - name: Validate the split Windows workflow and trusted scripts
-        if: inputs.task == 'windows-installed' || inputs.task == 'windows-split-check' || inputs.task == 'windows-readiness-unit' || inputs.task == 'windows-persistent-selection-unit'
+        if: inputs.task == 'windows-installed' || inputs.task == 'windows-split-check' || inputs.task == 'windows-readiness-unit' || inputs.task == 'windows-persistent-selection-unit' || inputs.task == 'windows-catalog-availability-unit'
         run: |
           set -euo pipefail
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -67,7 +67,7 @@ jobs:
           python3 - <<'PYTHON'
           import ast, pathlib
           root = pathlib.Path('control/scripts')
-          for name in ('windows_stage_common.py', 'windows-stage-source.py', 'windows-shared-frontend.py', 'merge-windows-installed.py', 'windows-native-owner.py', 'windows-readiness-unit.py', 'windows-persistent-selection-unit.py'):
+          for name in ('windows_stage_common.py', 'windows-stage-source.py', 'windows-shared-frontend.py', 'merge-windows-installed.py', 'windows-native-owner.py', 'windows-readiness-unit.py', 'windows-persistent-selection-unit.py', 'windows-catalog-availability-unit.py'):
               ast.parse((root / name).read_text(), filename=name)
           PYTHON
       - name: Prepare source and trusted control scripts
@@ -133,7 +133,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check' && inputs.task != 'windows-readiness-unit' && inputs.task != 'windows-persistent-selection-unit'
+    if: inputs.task != 'windows-installed' && inputs.task != 'windows-split-check' && inputs.task != 'windows-readiness-unit' && inputs.task != 'windows-persistent-selection-unit' && inputs.task != 'windows-catalog-availability-unit'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -779,8 +779,59 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  windows-catalog-availability-unit:
+    if: inputs.task == 'windows-catalog-availability-unit'
+    needs: prepare
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    timeout-minutes: 360
+    concurrency:
+      group: runtime-architecture-windows-catalog-availability-unit
+      cancel-in-progress: false
+    env:
+      PYTHONUTF8: '1'
+      WINDOWS_SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
+      WINDOWS_REQUEST_ID: ${{ inputs.request_id }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Compile actual runtime and Node libraries and run twenty-two native boundary tests
+        shell: pwsh
+        env:
+          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
+        run: |
+          python -B -S "$env:SOURCE_PACKAGE/windows-catalog-availability-unit.py"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-catalog-availability-unit-receipts
+          path: |
+            ${{ runner.temp }}/windows-catalog-availability-unit-evidence/*.json
+            ${{ runner.temp }}/windows-catalog-availability-unit-evidence/*.log
+            ${{ runner.temp }}/windows-catalog-availability-unit-evidence/*.manifest
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-catalog-availability-unit-images
+          path: ${{ runner.temp }}/windows-catalog-availability-unit-evidence/*.exe
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+
   retire-snapshot:
-    needs: [prepare, development, windows-frontend, windows-native-owner, windows-package-installed, windows-installed, windows-frozen-owner, windows-readiness-unit, windows-persistent-selection-unit]
+    needs: [prepare, development, windows-frontend, windows-native-owner, windows-package-installed, windows-installed, windows-frozen-owner, windows-readiness-unit, windows-persistent-selection-unit, windows-catalog-availability-unit]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
