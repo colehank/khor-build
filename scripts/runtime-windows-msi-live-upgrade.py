@@ -199,6 +199,35 @@ def profile(frame,event,value):
   row=dict(event="installed_programs_checked",directory=str(folder),
            expectedSource=frame.f_locals["expected_source"],
            requireServer=frame.f_locals.get("require_server",True),actual=value,physicalPrograms=programs)
+ elif frame.f_code.co_name=="windows_file_association":
+  reader=Path(frame.f_locals["reader"]).resolve()
+  receipt=Path(frame.f_locals["receipt"]).resolve()
+  private=Path(os.environ["UPGRADE_PRIVATE"]).resolve()
+  assert private in reader.parents and private in receipt.parents and reader.name=="FileReceipt.exe"
+  assert file_digest(Path(frame.f_locals["reader_source"]))=="7b5bc9826fc0d2bfcb23cc59686dd6d0016c4336e83367d58f0379274d0cfc66"
+  configuration=reader.with_name(reader.name+".config")
+  if isinstance(value,str)and value.startswith("--desktop-parity="):
+   import winreg
+   with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full")as key:
+    framework_release=winreg.QueryValueEx(key,"Release")[0]
+   assert framework_release>=394802,"The private viewer needs installed .NET Framework 4.6.2 or later"
+   contents=b'<?xml version="1.0" encoding="utf-8"?><configuration><runtime><AppContextSwitchOverrides value="Switch.System.IO.UseLegacyPathHandling=false;Switch.System.IO.BlockLongPaths=false" /></runtime></configuration>'
+   with configuration.open("xb")as out:out.write(contents)
+   row=dict(event="private_associated_viewer_long_path_configured",reader=str(reader),
+            readerSHA256=file_digest(reader),generatedCSharpSHA256="7b5bc9826fc0d2bfcb23cc59686dd6d0016c4336e83367d58f0379274d0cfc66",
+            configSHA256=file_digest(configuration),frameworkRelease=framework_release,
+            originalProductPathAndPayloadUnchanged=True,systemWideConfigurationUnchanged=True)
+  elif value is None:
+   row=dict(event="private_associated_viewer_scope_finished",receiptPresent=receipt.is_file())
+   if receipt.is_file():
+    raw=receipt.read_bytes();received_path,separator,contents=raw.decode("utf-8-sig").partition("\n")
+    assert separator
+    received_path=received_path.rstrip("\r")
+    row.update(receivedPath=received_path,pathUtf16CodeUnits=len(received_path.encode("utf-16-le"))//2,
+               dataSHA256=hashlib.sha256(contents.encode()).hexdigest(),receiptSHA256=hashlib.sha256(raw).hexdigest(),
+               readerError=contents if contents.startswith("KHOR_READER_ERROR:")else None)
+   configuration.unlink(missing_ok=True)
+  else:return
  elif frame.f_code.co_name=="invoke_msi"and hasattr(value,"returncode"):
   row=dict(event="msi_transaction",argv=value.args,exit=value.returncode)
  else:return
