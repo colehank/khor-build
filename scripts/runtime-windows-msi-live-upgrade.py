@@ -80,25 +80,24 @@ def process_birth(handle):
 
 def checked(args, label, seconds):
     start = time.monotonic()
-    proc = subprocess.Popen(args, cwd=SOURCE, env=environment, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-    birth = process_birth(proc._handle)
-    try:
-        out, err = proc.communicate(timeout=seconds)
-    except BaseException:
-        # Only the newly owned root and its descendants may be retired.
-        if proc.poll() is None and process_birth(proc._handle) == birth:
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
-                           env=environment, capture_output=True, timeout=30)
-        proc.wait(timeout=30)
-        raise
-    (REPORT / (label + ".stdout.log")).write_bytes(out)
-    (REPORT / (label + ".stderr.log")).write_bytes(err)
-    result["commands"].append(dict(argv=args, label=label, exit=proc.returncode,
-                                   seconds=time.monotonic() - start, pid=proc.pid, birth=birth,
-                                   timeoutSeconds=seconds))
-    write("commands.json", result["commands"])
+    with (REPORT / (label + ".stdout.log")).open("xb") as out, (REPORT / (label + ".stderr.log")).open("xb") as err:
+        proc = subprocess.Popen(args, cwd=SOURCE, env=environment, stdin=subprocess.DEVNULL,
+                                stdout=out, stderr=err, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+        birth = process_birth(proc._handle)
+        try:
+            proc.wait(timeout=seconds)
+        except BaseException:
+            # Only the newly owned root and its descendants may be retired.
+            if proc.poll() is None and process_birth(proc._handle) == birth:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                               env=environment, capture_output=True, timeout=30)
+            proc.wait(timeout=30)
+            raise
+        finally:
+            result["commands"].append(dict(argv=args, label=label, exit=proc.poll(),
+                                           seconds=time.monotonic() - start, pid=proc.pid, birth=birth,
+                                           timeoutSeconds=seconds))
+            write("commands.json", result["commands"])
     assert proc.returncode == 0, dict(label=label, exit=proc.returncode)
 
 

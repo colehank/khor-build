@@ -72,6 +72,10 @@ class Fixture:
         self.kernel.QueryFullProcessImageNameW.restype = wintypes.BOOL
         self.kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
         self.kernel.TerminateProcess.restype = wintypes.BOOL
+        self.kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        self.kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        self.secrets = set()
+        self.current_active = False
         self.owned = {}
         self.keepers = []
         self.logs = []
@@ -148,15 +152,24 @@ class Fixture:
         value = subprocess.run([str(self.program), *args], cwd=self.home, env=self.env,
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=45)
         # Entry links and diagnostic secrets remain private; do not put CLI output in failures.
+        if value.returncode:
+            stdout, stderr = value.stdout, value.stderr
+            for secret in self.secrets:
+                stdout, stderr = stdout.replace(secret, "<private>"), stderr.replace(secret, "<private>")
+            self.record("fixture_cli_failed", verb=args[0], exit=value.returncode,
+                        stdout=stdout, stderr=stderr)
         assert value.returncode == 0, dict(command=args[0], exit=value.returncode)
         return value.stdout.strip()
 
     def launch(self, label):
         log = (self.root / ("live-" + label + "-resident.private.log")).open("wb")
         self.logs.append(log)
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
         keeper = subprocess.Popen([str(self.program), "serve"], cwd=self.home, env=self.env,
                                   stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                  creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+                                  creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=startup)
         row = self.adopt(self.identity(keeper.pid, physical=False))
         self.keepers.append((keeper, row))
         self.record("keeper_started", label=label, identity=row)
@@ -166,6 +179,8 @@ class Fixture:
         def ready():
             try:
                 endpoint = json.loads((self.store / "endpoint.json").read_text())
+                if endpoint.get("ipc_cookie"):
+                    self.secrets.add(endpoint["ipc_cookie"])
                 row = self.identity(endpoint["pid"])
                 if row is None:
                     return None
@@ -189,13 +204,66 @@ class Fixture:
         link = next(value for value in parts if value.startswith("http://") and "?k=" in value)
         url = urllib.parse.urlsplit(link)
         assert url.hostname == "127.0.0.1" and url.port == self.port
-        return self.Browser("http://" + url.netloc, urllib.parse.parse_qs(url.query)["k"][0])
+        key = urllib.parse.parse_qs(url.query)["k"][0]
+        self.secrets.add(key)
+        return self.Browser("http://" + url.netloc, key)
+
+    def process_parents(self):
+        class Entry(ctypes.Structure):
+            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                        ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                        ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                        ("parent", wintypes.DWORD), ("priority", wintypes.LONG),
+                        ("flags", wintypes.DWORD), ("exe", wintypes.WCHAR * 260)]
+        first, following = self.kernel.Process32FirstW, self.kernel.Process32NextW
+        for function in (first, following):
+            function.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+            function.restype = wintypes.BOOL
+        snapshot = self.kernel.CreateToolhelp32Snapshot(2, 0)
+        assert snapshot and snapshot != ctypes.c_void_p(-1).value
+        try:
+            entry = Entry()
+            entry.dwSize = ctypes.sizeof(entry)
+            parents = {}
+            ok = first(snapshot, ctypes.byref(entry))
+            while ok:
+                parents[int(entry.pid)] = int(entry.parent)
+                ok = following(snapshot, ctypes.byref(entry))
+            assert ctypes.get_last_error() == 18
+            return parents
+        finally:
+            assert self.kernel.CloseHandle(snapshot)
+
+    def agent_child(self, host):
+        parents = self.process_parents()
+        descendants = {host["pid"]}
+        while True:
+            expanded = descendants | {pid for pid, parent in parents.items() if parent in descendants}
+            if expanded == descendants:
+                break
+            descendants = expanded
+        stub = Path(os.environ["MSI_LIVE_STUB"]).resolve()
+        agents = []
+        for pid in descendants - {host["pid"]}:
+            row = self.identity(pid)
+            if row is not None and Path(row["image"]).resolve() == stub:
+                assert row["sha256"] == self.config["members"][2]["sha256"]
+                agents.append(row)
+        assert len(agents) == 1, "One real pinned ACP agent below the owned host required"
+        self.same(host)
+        return agents[0]
 
     def host_info(self, session):
         record = json.loads((self.store / "sessions" / session.replace("/", "-") / "host.json").read_text())
+        if record.get("cookie"):
+            self.secrets.add(record["cookie"])
         host = self.identity(record["host_pid"])
-        child = self.identity(record["child_pid"])
+        assert host
+        # ACP records intentionally use the host PID for close ordering. Resolve
+        # the actual pinned provider in the owned descendant tree separately.
+        child = self.agent_child(host) if session.startswith("tui/") else self.identity(record["child_pid"])
         assert host and child
+        assert host["pid"] != child["pid"]
         assert self.root.resolve() in Path(host["image"]).resolve().parents, "Foreign session host"
         assert host["sha256"] in self.config["permittedHostSHA256"], "Unknown session host"
         return [self.adopt(host), self.adopt(child)]
@@ -269,7 +337,7 @@ class Fixture:
             self.echo(self.client, view, label)
         stub = Path(os.environ["MSI_LIVE_STUB"])
         assert digest(stub) == self.config["members"][2]["sha256"]
-        dialog = self.cli("open", "--gui", "--title", "Windows MSI ACP " + label, "--",
+        dialog = self.cli("open", "-d", "--gui", "--title", "Windows MSI ACP " + label, "--",
                           str(stub), "--extended", "--unique-session")
         self.sessions.append(dialog)
         pair = dict(terminal=terminal, dialog=dialog, terminalHost=self.host_info(terminal),
@@ -352,6 +420,7 @@ class Fixture:
         self.record("legacy_supervisor_and_node_controlled_stop", activeSessionHostsNotStopped=True)
         self.launch("current")
         current = self.resident(self.config["currentServerSHA256"], dedicated=True)
+        self.current_active = True
         self.client = self.browser()
         self.continuity()
         with self.client.attach(self.original["terminal"]) as view:
@@ -381,7 +450,8 @@ class Fixture:
             try:
                 for session in self.sessions:
                     self.cli("close", session)
-                self.cli("quit")
+                if self.current_active:
+                    self.cli("quit")
             except BaseException as error:
                 errors.append(repr(error))
         # Never scan or terminate an executable name, a foreign HOME or an
