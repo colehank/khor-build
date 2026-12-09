@@ -3,7 +3,7 @@ run-name: storage-worker-queue ${{ github.sha }}
 
 on:
   push:
-    branches: [verify/runtime-storage-worker-queue-20261210]
+    branches: [verify/runtime-storage-worker-queue-v2-20261210]
 
 permissions:
   contents: read

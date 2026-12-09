@@ -38,8 +38,8 @@ installation = subprocess.check_output([str(vswhere), '-latest', '-products', '*
 batch = Path(installation) / 'VC/Auxiliary/Build/vcvars64.bat'
 assert batch.is_file()
 # Do not log the inherited environment; only import the compiler search paths.
-settings = subprocess.check_output(['cmd.exe', '/d', '/s', '/c',
-    'call "' + str(batch) + '" >nul && set'], text=True, errors='replace')
+command_line = '"' + str(Path(os.environ['SystemRoot']) / 'System32/cmd.exe') + '" /d /s /c ""' + str(batch) + '" >nul && set"'
+settings = subprocess.check_output(command_line, text=True, errors='replace')
 native_env = dict(os.environ)
 for line in settings.splitlines():
     key, separator, value = line.partition('=')
