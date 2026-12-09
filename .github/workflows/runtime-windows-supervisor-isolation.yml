@@ -1,0 +1,43 @@
+name: Runtime Windows supervisor isolation probe
+run-name: Windows supervisor isolation ${{ github.sha }}
+
+on:
+  push:
+    branches: [verify/runtime-windows-supervisor-isolation-20261209]
+    paths:
+      - .github/workflows/runtime-windows-supervisor-isolation.yml
+      - scripts/windows-supervisor-isolation.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-architecture-windows-supervisor-isolation
+  cancel-in-progress: false
+
+jobs:
+  supervisor-isolation:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Observe copied runtime workers under actual resource-based Restart Manager shutdown
+        shell: pwsh
+        run: |
+          python -B -S scripts/windows-supervisor-isolation.py --bootstrap
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-supervisor-isolation-evidence
+          path: |
+            ${{ runner.temp }}/windows-supervisor-isolation-evidence/**/*.json
+            ${{ runner.temp }}/windows-supervisor-isolation-evidence/**/*.log
+            ${{ runner.temp }}/windows-supervisor-isolation-evidence/*.py
+          retention-days: 7
+          if-no-files-found: error
