@@ -1,12 +1,9 @@
 name: Observe Windows duplicate serve
-run-name: runtime duplicate serve ${{ inputs.request_id }}
+run-name: runtime duplicate serve 033b4d281a29473e9d01f352e9e35753
 
 on:
-  workflow_dispatch:
-    inputs:
-      request_id:
-        required: true
-        type: string
+  push:
+    branches: [verify/runtime-windows-duplicate-serve-20261209]
 
 permissions:
   contents: read
@@ -22,7 +19,7 @@ jobs:
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
-      DUPLICATE_REQUEST_ID: ${{ inputs.request_id }}
+      DUPLICATE_REQUEST_ID: 033b4d281a29473e9d01f352e9e35753
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
