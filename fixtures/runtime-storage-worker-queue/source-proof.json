@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "baselineSource": "549a13b6b8452d6b359384b0d7c8f1933efc3150",
+  "baselineStorageSameAsActuallyTested6e": true,
+  "candidateSource": "0df82daccba40f8962b95a622530e4c5d0ed027b",
+  "sourcePath": "crates/node/src/storage_io.rs",
+  "baselineFileSHA256": "162b6671ee8ba39f5ddaff987e9abf3fe902e4fe9c49a4e1bdb6b3d04679548e",
+  "candidateFileSHA256": "500a7d9039fab92b4e24ff423d108a9369f5f44a3848787c64c0f18213687b94",
+  "baselineQueueRegionSHA256": "a4d15b2f5d149121a191ab8ec2512620e50f8f4fbbc1c8ec40c1fb750532dea0",
+  "candidateQueueRegionSHA256": "e1bc873a73d13e0f4a1ab4ab2d6386d324c3346c525fd1c89d842ef802d7453e",
+  "productionDelta": "                    // Keep one waiter between bursts. Periodic light work can\n                    // otherwise refresh every worker's idle timer in turn.\n                    if state.idle > 0 {\n                        state.workers -= 1;\n                        return;\n                    }\n",
+  "onlySixProductionLinesAddedAndNoWriteOrAdmissionCodeChanged": true,
+  "existingFourQueueTestBodiesUnchanged": true,
+  "regressionTest": "finished_burst_returns_to_warmed_worker_count_during_periodic_work",
+  "expectedTests": [
+    "tests::idle_file_workers_retire_and_the_next_request_still_completes",
+    "tests::finished_burst_returns_to_warmed_worker_count_during_periodic_work",
+    "tests::submissions_racing_with_idle_retirement_are_not_lost_or_duplicated",
+    "tests::dropping_the_queue_owner_does_not_discard_running_or_accepted_work",
+    "tests::a_panicking_job_does_not_drop_the_next_accepted_job"
+  ],
+  "sharedTestBodySHA256": "c48cbacdf5c70be5f69afbd5c402417b985e46fe9112dda4f8b0312ad3c178a5",
+  "standaloneSourceSHA256": {
+    "before.rs": "7e84869e77d2185a0f75f688c6fdc0dd2b66c190f3c3713d940b53a12d86d9d1",
+    "after.rs": "c646f99b38aba2b7b6313fa103dbe054bd35c1f3e28826c407acb9574f4a5cee"
+  },
+  "exactVerbatimProductionQueueAndTestBodies": true,
+  "onlyStdImportsAndPortableTestWrapperAdded": true,
+  "fullNodeStorageLaneAndLinuxFieldValidationStillRequired": true,
+  "wholeGoalComplete": false
+}

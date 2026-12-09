@@ -1,0 +1,4 @@
+/.gitattributes -text
+/fixtures/runtime-storage-worker-queue/** -text
+/scripts/runtime-storage-worker-queue.py -text
+/.github/workflows/runtime-storage-worker-queue.yml -text
