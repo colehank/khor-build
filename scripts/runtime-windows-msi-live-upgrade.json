@@ -1,33 +1,33 @@
 {
   "schema": 1,
-  "source": "6e528fce85fd156126592f74e729da377c5e7b0d",
-  "tree": "3a2b7b42964548cfa183f5ef059b72f80123b7b0",
+  "source": "dea044abf10d6ab4069d6030ca55c3f2d0ded750",
+  "tree": "d3058b08a3c1a6a87e3dff7ccc21e9f121c20e84",
   "trackedFiles": 3576,
-  "producerRun": 47960574949,
+  "producerRun": 48228778433,
   "producerBuilder": "29fb23bbace0b41cf50d0782d3e751daf7f7c675",
-  "producerSnapshot": "9cfac9590263933752010efb72753a68aa60aef4",
-  "packageBuildSource": "560958da35d196e29a1176bcd473c7951ab10bb6",
+  "producerSnapshot": "cf3416cde663c3693288b48685f8d4e13c477dbf",
+  "packageBuildSource": "ebf4fdf940a98ecdb3d7880247e36fea2a7c90ad",
   "artifact": {
-    "id": 16137318498,
+    "id": 16264070883,
     "name": "windows-package-installed-test-package",
     "bytes": 365759583,
-    "sha256": "ef87e8ad3d1d38922060172c3dcecaf710d38cb0dda0d72f7c123b9f37e5bd21"
+    "sha256": "ccdf6cbea275e40c89e58e2294d2a32b3e9188c4ee76c5b219527ddf9260c69d"
   },
   "members": [
     {
       "name": "desktop-product/khor-windows-x86_64.msi",
       "bytes": 361791488,
-      "sha256": "3fa735a4b3d7c6aa0e8cf3930340868ca4b22c346da1a0c834c8df37982b7b57"
+      "sha256": "f77842e034be95c1cc2fed2cd92730a8bb615cffa4f40a6bb18de6109e5b2b10"
     },
     {
       "name": "desktop-product/receipt.json",
       "bytes": 1099,
-      "sha256": "546b3a892682895d64ee5fe7057d4b45abbaccab6787330e757a11d13e821160"
+      "sha256": "10f5427512e7b14d472cacfd711491dff7bbfe98837a07fcf667cac84c58b1a6"
     },
     {
       "name": "target/x86_64-pc-windows-msvc/release/acp-stub.exe",
       "bytes": 3966464,
-      "sha256": "3efb245ff031f8091679552b8cc3c01f482a2bf386b78badc0c2c540c7186b99"
+      "sha256": "c828b3ec4a220cf61b4790dadef59f78bf51231d5599491a3b089d042249a47b"
     }
   ],
   "baselineTag": "v0.2.0-rc.35",
@@ -82,16 +82,16 @@
   "controlledNativeRestartDeclared": true,
   "automaticNativeHandoverQualified": false,
   "oldCliSHA256": "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-  "currentCliSHA256": "850549111ec45dba29e1e09db33cda33c64428f90729e92dc6deece48f367791",
-  "currentServerSHA256": "4e936be4325912fad730a3d4616bff694f8ebba42bbf81354a0ef217ad5e1eb1",
-  "currentHostSHA256": "6187e165dd57224cfd52a48973648575cb478d7dc974a261ba82bad83098f2cb",
+  "currentCliSHA256": "c95a22a9e669a01e479774f638a5704e2fbd12f0e258dbadb84b9ce35462d080",
+  "currentServerSHA256": "d918c18dfe6bf1f67e3ccd1ae9334fdda62571a189adb8ab0a0c5226b613a7b7",
+  "currentHostSHA256": "92a0a9a4036f1ef2dda506ea14663e62440a78a4ea70d913229cb8cd2e299e9e",
   "permittedResidentSHA256": [
     "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-    "850549111ec45dba29e1e09db33cda33c64428f90729e92dc6deece48f367791",
-    "4e936be4325912fad730a3d4616bff694f8ebba42bbf81354a0ef217ad5e1eb1"
+    "c95a22a9e669a01e479774f638a5704e2fbd12f0e258dbadb84b9ce35462d080",
+    "d918c18dfe6bf1f67e3ccd1ae9334fdda62571a189adb8ab0a0c5226b613a7b7"
   ],
   "permittedHostSHA256": [
     "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-    "6187e165dd57224cfd52a48973648575cb478d7dc974a261ba82bad83098f2cb"
+    "92a0a9a4036f1ef2dda506ea14663e62440a78a4ea70d913229cb8cd2e299e9e"
   ]
 }

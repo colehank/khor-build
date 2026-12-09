@@ -130,9 +130,9 @@ jobs:
                                   and any(isinstance(t, ast.Name) and t.id == "OBSERVER" for t in n.targets))
                   ast.parse(observer, feature_version=(3, 8))
           config = json.loads((root / "runtime-windows-msi-live-upgrade.json").read_text())
-          assert config["source"] == "6e528fce85fd156126592f74e729da377c5e7b0d"
-          assert config["tree"] == "3a2b7b42964548cfa183f5ef059b72f80123b7b0"
-          assert config["artifact"]["id"] == 16137318498 and config["producerRun"] == 47960574949
+          assert config["source"] == "dea044abf10d6ab4069d6030ca55c3f2d0ded750"
+          assert config["tree"] == "d3058b08a3c1a6a87e3dff7ccc21e9f121c20e84"
+          assert config["artifact"]["id"] == 16264070883 and config["producerRun"] == 48228778433
           assert len(config["requiredScenarioKeys"]) == 13 and config["noProductBuild"]
           assert config["controlledNativeRestartDeclared"] and not config["automaticNativeHandoverQualified"]
           assert not any(config[k] for k in ["automaticRollbackQualified", "actualInstalledFileOpenBusyQualified",
