@@ -289,6 +289,7 @@ class Fixture:
         assert metadata["cli"]["build"]["source"] == self.config["baselineSource"]
         shutil.copyfile(self.program, self.root / "cleanup-old-cli.exe")
         assert self.cli("root") == str(self.home)
+        self.store.mkdir(mode=0o700, exist_ok=True)
         (self.store / "relays.json").write_text('{"relays":[],"only_mine":true}\n', encoding="utf-8")
         self.launch("previous")
         self.old_node = self.resident(self.config["oldCliSHA256"], dedicated=False)
