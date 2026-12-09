@@ -727,6 +727,27 @@ class Fixture:
                            nativeDowngradeDeclaredAsUninstallCurrentThenInstallOfficialPrevious=True,
                            automaticNativeHandoverQualified=False, automaticRollbackQualified=False)
 
+    def unlink_private_resident_log(self, log):
+        assert log.parent.resolve() == self.root.resolve()
+        assert log.name.startswith("live-") and log.name.endswith("-resident.private.log")
+        began = time.monotonic()
+        deadline = began + 2.0
+        retries = 0
+        while True:
+            try:
+                log.unlink()
+                return dict(sharingRetries=retries, seconds=time.monotonic() - began)
+            except OSError as error:
+                # A brief sharing violation was observed after every recorded
+                # process had exited. Retry only that measured private-log error.
+                remaining = deadline - time.monotonic()
+                if getattr(error, "winerror", None) != 32 or remaining <= 0:
+                    raise
+                retries += 1
+                self.record("private_resident_log_sharing_retry", name=log.name,
+                            winerror=32, attempt=retries, budgetSeconds=2.0)
+                time.sleep(min(0.05, max(0, deadline - time.monotonic())))
+
     def close(self):
         if self.closed:
             return
@@ -756,7 +777,10 @@ class Fixture:
             log.close()
         # Product logs can contain private endpoint secrets. Do not upload them.
         for log in self.root.glob("live-*-resident.private.log"):
-            log.unlink()
+            try:
+                self.unlink_private_resident_log(log)
+            except BaseException as error:
+                errors.append(repr(error))
         try:
             self.retire_console_canary()
         except BaseException as error:
