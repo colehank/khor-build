@@ -540,7 +540,34 @@ class Fixture:
                            originalPtyProducerAndPendingAcpPassed=True, freshCurrentRoleSessionsPassed=True)
         tick = self.automatic_current_node_crash_recovery(current, fresh, tick)
         self.native_downgrade_and_restore(folder, fresh, tick)
+        self.stage_activation_diagnostic_inputs(folder)
         self.close()
+
+    def stage_activation_diagnostic_inputs(self, folder):
+        target = Path(os.environ["UPGRADE_PRIVATE"]) / "activation-inputs"
+        target.mkdir(mode=0o700)
+        files = {}
+        for path in sorted(folder.rglob("*")):
+            assert not path.is_symlink(), "Private install bundle must not contain links"
+            if path.is_file():
+                files[path.relative_to(folder).as_posix()] = dict(bytes=path.stat().st_size, sha256=digest(path))
+        total = sum(row["bytes"] for row in files.values())
+        assert shutil.disk_usage(target).free >= 2 * total + 2 * 1024**3
+        shutil.copytree(folder, target / "current")
+        for name, expected in files.items():
+            path = target / "current" / name
+            assert path.stat().st_size == expected["bytes"] and digest(path) == expected["sha256"]
+        for name, key in [("khor.exe", "currentCliSHA256"), ("khor-server.exe", "currentServerSHA256"),
+                          ("khor-session-host.exe", "currentHostSHA256")]:
+            assert files[name]["sha256"] == self.config[key]
+        old = target / "previous-cli.exe"
+        shutil.copyfile(self.root / "cleanup-old-cli.exe", old)
+        assert digest(old) == self.config["oldCliSHA256"]
+        manifest = dict(files=files, previousCliSHA256=digest(old), source=self.config["packageBuildSource"],
+                        noProductRebuildOrModification=True, diagnosticNotYetRun=True)
+        (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        self.record("actual_frozen_installed_bundle_copied_for_separate_selection_diagnostic",
+                    files=files, previousCliSHA256=digest(old), diagnosticNotYetRun=True)
 
     def pair_continuity(self, pair):
         for key in ("terminalHost", "dialogHost"):

@@ -411,6 +411,13 @@ try:
         assert digest(PRIVATE / "baseline" / pin["name"]) == pin["sha256"]
     assert digest(current_zip) == artifact["sha256"]
     result["allFrozenProductAndSourceBytesUnchanged"] = True
+    # Run only after the complete original 13 scenarios and uninstall succeeded.
+    checked([sys.executable, "-B", "-S", str(PACKAGE / "runtime-windows-activation-coherence.py"),
+             str(SOURCE / "scripts/check-desktop-installer.py")],
+            "separate-incomplete-selected-bundle-diagnostic", CONFIG["installerTimeoutSeconds"])
+    selection = json.loads((REPORT / "activation-coherence/selection-result.json").read_text())
+    assert selection["exit"] == 0 and selection["originalNodeAndKeeperAndReadinessPreserved"]
+    result["incompleteSelectedBundleRejectedWithoutInterruptingOriginalReadyNode"] = True
     code = 0
 except BaseException as error:
     result.update(error=repr(error), traceback=traceback.format_exc())

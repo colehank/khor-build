@@ -123,7 +123,7 @@ jobs:
           import ast, json
           from pathlib import Path
           root = Path("control/scripts")
-          for name in ["runtime-windows-msi-live-upgrade.py", "runtime-windows-live-fixture.py"]:
+          for name in ["runtime-windows-msi-live-upgrade.py", "runtime-windows-live-fixture.py", "runtime-windows-activation-coherence.py"]:
               tree = ast.parse((root / name).read_text(), feature_version=(3, 8))
               if name.endswith("live-upgrade.py"):
                   observer = next(n.value.value for n in tree.body if isinstance(n, ast.Assign)
@@ -413,7 +413,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22.19.0
-      - name: Recover both host generations after a real node crash and native MSI downgrade
+      - name: Preserve native journeys and diagnose incomplete Windows selection separately
         shell: pwsh
         env:
           SOURCE_PACKAGE: ${{ runner.temp }}/source-package
