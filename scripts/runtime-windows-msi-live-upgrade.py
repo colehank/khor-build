@@ -359,7 +359,18 @@ try:
                "--upgrade-from", str(baseline), "--upgrade-source", CONFIG["baselineSource"],
                "--acp-fixture", str(stub), "--native-drag", "--desktop-parity",
                "--output", str(REPORT / "installation.json")]
-    checked(command, "actual-original-msi-upgrade-and-all-installed-scenarios", CONFIG["installerTimeoutSeconds"])
+    try:
+        checked(command, "actual-original-msi-upgrade-and-all-installed-scenarios", CONFIG["installerTimeoutSeconds"])
+    finally:
+        # Preserve the original gate's failure while independently reaching the
+        # diagnostic whenever its real installed inputs were actually captured.
+        if (PRIVATE / "activation-inputs/manifest.json").is_file():
+            checked([sys.executable, "-B", "-S", str(PACKAGE / "runtime-windows-activation-coherence.py"),
+                     str(SOURCE / "scripts/check-desktop-installer.py")],
+                    "separate-incomplete-selected-bundle-diagnostic", CONFIG["installerTimeoutSeconds"])
+            selection = json.loads((REPORT / "activation-coherence/selection-result.json").read_text())
+            assert selection["exit"] == 0 and selection["originalNodeAndKeeperAndReadinessPreserved"]
+            result["incompleteSelectedBundleRejectedWithoutInterruptingOriginalReadyNode"] = True
     installation = json.loads((REPORT / "installation.json").read_text())
     assert all(installation[name] is True for name in CONFIG["requiredScenarioKeys"])
     assert installation["installed_windows_shell_selection"] == ["cmd", "powershell"]
@@ -411,13 +422,6 @@ try:
         assert digest(PRIVATE / "baseline" / pin["name"]) == pin["sha256"]
     assert digest(current_zip) == artifact["sha256"]
     result["allFrozenProductAndSourceBytesUnchanged"] = True
-    # Run only after the complete original 13 scenarios and uninstall succeeded.
-    checked([sys.executable, "-B", "-S", str(PACKAGE / "runtime-windows-activation-coherence.py"),
-             str(SOURCE / "scripts/check-desktop-installer.py")],
-            "separate-incomplete-selected-bundle-diagnostic", CONFIG["installerTimeoutSeconds"])
-    selection = json.loads((REPORT / "activation-coherence/selection-result.json").read_text())
-    assert selection["exit"] == 0 and selection["originalNodeAndKeeperAndReadinessPreserved"]
-    result["incompleteSelectedBundleRejectedWithoutInterruptingOriginalReadyNode"] = True
     code = 0
 except BaseException as error:
     result.update(error=repr(error), traceback=traceback.format_exc())
