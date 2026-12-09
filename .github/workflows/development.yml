@@ -413,7 +413,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22.19.0
-      - name: Keep real PTY and ACP work across MSI replacement and a controlled native restart
+      - name: Keep both host generations across native MSI upgrade downgrade and restoration
         shell: pwsh
         env:
           SOURCE_PACKAGE: ${{ runner.temp }}/source-package

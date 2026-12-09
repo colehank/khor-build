@@ -538,7 +538,132 @@ class Fixture:
         self.record("fresh_current_role_sessions_interactive", pair=fresh, answer=fresh_response)
         self.result.update(msiBoundaryOriginalWorkAlive=True, controlledNativeRestartRejoinedOriginalWork=True,
                            originalPtyProducerAndPendingAcpPassed=True, freshCurrentRoleSessionsPassed=True)
+        self.native_downgrade_and_restore(folder, fresh, tick)
         self.close()
+
+    def pair_continuity(self, pair):
+        for key in ("terminalHost", "dialogHost"):
+            session = pair["terminal" if key == "terminalHost" else "dialog"]
+            assert self.host_info(session) == pair[key], "Host or real child changed across native install"
+        assert self.generation(pair["terminal"]) == pair["generation"], "PTY generation changed"
+        self.same(self.producer)
+
+    def native_transaction(self, action, package, label, destination=None):
+        package = Path(package).resolve()
+        private = Path(os.environ["UPGRADE_PRIVATE"]).resolve()
+        assert private in package.parents, "Only the frozen private MSI may run"
+        expected = (self.config["baselineAssets"][0] if package.parent.name == "baseline"
+                    else self.config["members"][0])
+        assert package.stat().st_size == expected["bytes"] and digest(package) == expected["sha256"]
+        self.record("native_msi_transaction_started", label=label, action=action,
+                    packageSHA256=expected["sha256"], destination=str(destination) if destination else None)
+        # This is the unchanged original checker function, not a replacement MSI driver.
+        value = self.native_invoke_msi(action, package, destination)
+        self.record("native_msi_transaction_finished", label=label, argv=value.args,
+                    exit=value.returncode, packageSHA256=expected["sha256"])
+        assert value.returncode in (0, 3010), "Original native MSI transaction failed"
+
+    def native_programs(self, folder, source, label, *, dedicated):
+        value = self.native_same_programs(folder, source, require_server=dedicated)
+        expected = self.config["currentCliSHA256"] if dedicated else self.config["oldCliSHA256"]
+        assert digest(folder / "khor.exe") == expected
+        self.record("native_installed_source_checked", label=label, source=source, actual=value,
+                    directory=str(folder), cliSHA256=expected,
+                    serverSHA256=digest(folder / "khor-server.exe") if dedicated else None,
+                    hostSHA256=digest(folder / "khor-session-host.exe") if dedicated else None)
+        if dedicated:
+            assert digest(folder / "khor-server.exe") == self.config["currentServerSHA256"]
+            assert digest(folder / "khor-session-host.exe") == self.config["currentHostSHA256"]
+
+    def controlled_restart_for_installed_version(self, label, expected, *, dedicated):
+        # Installation-boundary observations run before this explicit intervention.
+        for _, row in self.keepers:
+            self.stop(row)
+        try:
+            endpoint = json.loads((self.store / "endpoint.json").read_text())
+            row = self.identity(endpoint["pid"])
+            if row is not None:
+                assert self.root.resolve() in Path(row["image"]).resolve().parents
+                assert row["sha256"] in self.config["permittedResidentSHA256"]
+                self.stop(self.adopt(row))
+        except FileNotFoundError:
+            pass
+        self.record("native_generation_controlled_stop", label=label, sessionHostsNotStopped=True)
+        self.launch(label)
+        resident = self.resident(expected, dedicated=dedicated)
+        self.current_active = dedicated
+        self.client = self.browser()
+        return resident
+
+    def native_downgrade_and_restore(self, folder, fresh, previous_tick):
+        private = Path(os.environ["UPGRADE_PRIVATE"]).resolve()
+        candidate = private / "candidate" / self.config["members"][0]["name"]
+        baseline = private / "baseline" / self.config["baselineAssets"][0]["name"]
+        original_view = self.chat(self.client, self.original["dialog"])
+        current_view = self.chat(self.client, fresh["dialog"])
+        original_ask = self.pending(self.client, original_view, "before-native-downgrade")
+        current_ask = self.pending(self.client, current_view, "current-host-before-downgrade")
+        self.record("native_downgrade_pending_work_ready", originalPair=self.original,
+                    currentPair=fresh, originalAsk=original_ask, currentAsk=current_ask)
+        self.current_active = False
+        self.native_transaction("/x", candidate, "remove-current-for-native-downgrade")
+        self.native_transaction("/i", baseline, "install-official-previous-for-native-downgrade", folder)
+        # The real OS package owner has replaced the installation before any stop/start.
+        for pair in [self.original, fresh]:
+            for key in ("terminalHost", "dialogHost"):
+                for row in pair[key]:
+                    self.same(row)
+        self.same(self.producer)
+        self.record("native_downgrade_boundary_all_original_and_current_hosts_alive",
+                    originalPair=self.original, currentPair=fresh)
+        self.native_programs(folder, self.config["baselineSource"], "downgraded-official", dedicated=False)
+        old = self.controlled_restart_for_installed_version("downgraded-official",
+                    self.config["oldCliSHA256"], dedicated=False)
+        self.continuity()
+        self.pair_continuity(fresh)
+        with self.client.attach(self.original["terminal"]) as view:
+            self.echo(self.client, view, "AfterNativeDowngrade")
+            down_tick = self.tick(self.client, view, previous_tick)
+        with self.client.attach(fresh["terminal"]) as view:
+            self.echo(self.client, view, "NewHostUnderPreviousNode")
+        original_answer = self.finish(self.client, self.chat(self.client, self.original["dialog"]), original_ask)
+        current_answer = self.finish(self.client, self.chat(self.client, fresh["dialog"]), current_ask)
+        rollback_fresh = self.open_pair("fresh-previous-after-downgrade")
+        for key in ("terminalHost", "dialogHost"):
+            assert rollback_fresh[key][0]["sha256"] == self.config["oldCliSHA256"]
+        view = self.chat(self.client, rollback_fresh["dialog"])
+        self.finish(self.client, view, self.pending(self.client, view, "fresh-previous-interactive"))
+        self.pair_continuity(fresh)
+        self.record("native_previous_node_rejoined_both_host_generations", resident=old,
+                    originalPair=self.original, currentPair=fresh, previousFreshPair=rollback_fresh,
+                    originalAnswer=original_answer, currentHostAnswer=current_answer, latestTick=down_tick)
+        return_view = self.chat(self.client, rollback_fresh["dialog"])
+        return_ask = self.pending(self.client, return_view, "previous-host-before-current-restoration")
+        self.native_transaction("/i", candidate, "restore-current-after-native-downgrade")
+        for pair in [self.original, fresh, rollback_fresh]:
+            for key in ("terminalHost", "dialogHost"):
+                for row in pair[key]:
+                    self.same(row)
+        self.same(self.producer)
+        self.record("native_current_restoration_boundary_all_three_host_pairs_alive")
+        self.native_programs(folder, self.config["packageBuildSource"], "restored-current", dedicated=True)
+        current = self.controlled_restart_for_installed_version("restored-current",
+                    self.config["currentServerSHA256"], dedicated=True)
+        for pair in [self.original, fresh, rollback_fresh]:
+            self.pair_continuity(pair)
+            with self.client.attach(pair["terminal"]) as view:
+                self.echo(self.client, view, "AllGenerationsAfterRestoration")
+        with self.client.attach(self.original["terminal"]) as view:
+            return_tick = self.tick(self.client, view, down_tick)
+        returned_answer = self.finish(self.client, self.chat(self.client, rollback_fresh["dialog"]), return_ask)
+        self.record("native_restored_current_rejoined_all_host_generations", resident=current,
+                    originalPair=self.original, currentPair=fresh, previousFreshPair=rollback_fresh,
+                    answer=returned_answer, latestTick=return_tick)
+        self.result.update(nativeDowngradeRejoinedOriginalAndCurrentHosts=True,
+                           previousVersionFreshPtyAndAcpPassed=True,
+                           restoredCurrentRejoinedAllHostGenerations=True,
+                           nativeDowngradeDeclaredAsUninstallCurrentThenInstallOfficialPrevious=True,
+                           automaticNativeHandoverQualified=False, automaticRollbackQualified=False)
 
     def close(self):
         if self.closed:

@@ -236,7 +236,12 @@ def profile(frame,event,value):
   try:
    config=live.config
    if row["expectedSource"]==config["baselineSource"]:live.before_upgrade(folder,value)
-   elif row["expectedSource"]==config["packageBuildSource"]:live.after_upgrade(folder,value)
+   elif row["expectedSource"]==config["packageBuildSource"]:
+    live.native_invoke_msi=frame.f_globals["invoke_msi"]
+    live.native_same_programs=frame.f_globals["same_programs"]
+    assert live.native_invoke_msi.__code__.co_filename==str(checker)
+    assert live.native_same_programs.__code__.co_filename==str(checker)
+    live.after_upgrade(folder,value)
    else:raise AssertionError("Unrecognized installed source")
   except BaseException as error:
    live.record("live_fixture_failed",errorType=type(error).__name__,stack=traceback.format_tb(error.__traceback__))
@@ -382,11 +387,16 @@ try:
     assert all(live[name] is True for name in required)
     assert live["consoleCanarySurvivedAllProductCleanup"] is True
     assert live["runnerAncestorsNeverAdoptedOrStopped"] is True
+    assert live["nativeDowngradeRejoinedOriginalAndCurrentHosts"] is True
+    assert live["previousVersionFreshPtyAndAcpPassed"] is True
+    assert live["restoredCurrentRejoinedAllHostGenerations"] is True
     assert live["controlledNativeRestartDeclared"]
     assert all(not live[name] for name in ["automaticNativeHandoverQualified", "automaticRollbackQualified",
                                          "formalSignedCandidateQualified", "actualInstalledFileOpenBusyQualified"])
     assert live["events"][-1]["event"] == "owned_fixture_cleaned" and live["events"][-1]["cleanupPassed"]
     result.update(liveMsiBoundaryWorkPreserved=True, controlledWindowsRestartLivePtyAndAcpPassed=True,
+                  actualNativeDowngradeAndCurrentRestorationLiveWorkPassed=True,
+                  nativeDowngradeUsesUninstallCurrentThenInstallOfficialPrevious=True,
                   automaticNativeHandoverQualified=False, controlledNativeRestartDeclared=True)
     after = inventory()
     write("source-after.json", after)
