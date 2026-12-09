@@ -83,16 +83,107 @@ class Fixture:
         self.program = None
         self.client = None
         self.closed = False
+        self.canary = None
+        self.protected = {}
+        parents = self.process_parents()
+        ancestor = os.getpid()
+        while ancestor and ancestor not in self.protected:
+            try:
+                row = self.identity(ancestor, physical=False)
+            except OSError as error:
+                row = dict(pid=ancestor, birth=None, imageUnavailable=error.winerror)
+            self.protected[ancestor] = row
+            ancestor = parents.get(ancestor, 0)
         self.result = dict(controlledNativeRestartDeclared=True, automaticNativeHandoverQualified=False,
                            automaticRollbackQualified=False, formalSignedCandidateQualified=False,
                            actualInstalledFileOpenBusyQualified=False, wholeGoalComplete=False,
                            events=[], source=self.config["source"], noProductSourceModified=True)
         self.record("fixture_prepared", privateRoot=str(self.root), port=self.port,
-                    helperSHA256=digest(__file__), defaultThreadStacks=True)
+                    helperSHA256=digest(__file__), defaultThreadStacks=True,
+                    protectedRunnerAncestors=list(self.protected.values()))
+        self.start_console_canary()
+
+    def start_console_canary(self):
+        self.canary_nonce = uuid.uuid4().hex
+        self.canary_heartbeat = self.report / "console-canary-heartbeat.jsonl"
+        self.canary_stop = self.root / "console-canary.stop"
+        script = self.root / "console-canary.py"
+        script.write_text("import json,os,time\nfrom pathlib import Path\n"
+            + "stop=Path(" + repr(str(self.canary_stop)) + ")\n"
+            + "with Path(" + repr(str(self.canary_heartbeat)) + ").open('a',encoding='utf-8') as out:\n"
+            + " while not stop.exists():\n"
+            + "  out.write(json.dumps(dict(pid=os.getpid(),nonce=" + repr(self.canary_nonce)
+            + ",timestamp=time.time()))+'\\n');out.flush();time.sleep(1)\n", encoding="utf-8")
+        self.canary = subprocess.Popen([sys.executable, "-B", "-S", str(script)],
+            cwd=self.home, env=self.env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.canary_identity = self.identity(self.canary.pid, physical=False)
+            assert self.canary_identity is not None
+            self.wait_for(lambda: True if self.canary_heartbeat.exists() and
+                          self.canary_heartbeat.read_text().endswith("\n") else None,
+                          "same-console canary", 10)
+            processes = (wintypes.DWORD * 4096)()
+            self.kernel.GetConsoleProcessList.argtypes = [ctypes.POINTER(wintypes.DWORD), wintypes.DWORD]
+            self.kernel.GetConsoleProcessList.restype = wintypes.DWORD
+            count = self.kernel.GetConsoleProcessList(processes, len(processes))
+            assert 0 < count <= len(processes)
+            attached = set(processes[:count])
+            assert {os.getpid(), self.canary.pid} <= attached
+            assert not attached.intersection(set(self.protected) - {os.getpid()}), "Runner console shared"
+            self.protected[self.canary.pid] = self.canary_identity
+            self.record("independent_console_canary_started", identity=self.canary_identity,
+                        sameConsoleProcessIds=sorted(attached), runnerConsoleNotShared=True,
+                        defaultSignalBehaviorPreserved=True)
+        except BaseException:
+            if self.canary.poll() is None:
+                self.canary.terminate()
+            self.canary.wait(timeout=10)
+            self.canary = None
+            raise
+
+    def canary_state(self):
+        assert self.canary is not None
+        identity = self.identity(self.canary.pid, physical=False)
+        lines = self.canary_heartbeat.read_text().splitlines()
+        heartbeat = next(json.loads(line) for line in reversed(lines) if line.endswith("}"))
+        age = time.time() - heartbeat["timestamp"]
+        alive = (self.canary.poll() is None and identity == self.canary_identity
+                 and heartbeat["pid"] == self.canary.pid and heartbeat["nonce"] == self.canary_nonce
+                 and 0 <= age <= 15)
+        return dict(pid=self.canary.pid, birth=self.canary_identity["birth"],
+                    exit=self.canary.poll(), heartbeatAgeSeconds=age, alive=alive)
+
+    def retire_console_canary(self):
+        if self.canary is None:
+            return
+        passed = False
+        try:
+            self.record("console_canary_survived_product_cleanup")
+            passed = True
+        finally:
+            self.canary_stop.write_text("stop\n", encoding="utf-8")
+            try:
+                self.canary.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                assert self.identity(self.canary.pid, physical=False) == self.canary_identity
+                self.canary.terminate()
+                self.canary.wait(timeout=10)
+                passed = False
+            exit_code = self.canary.returncode
+            self.canary = None
+        assert passed and exit_code == 0, "Same-console canary failed"
+        self.result.update(consoleCanarySurvivedAllProductCleanup=True,
+                           runnerAncestorsNeverAdoptedOrStopped=True)
 
     def record(self, event, **values):
+        if self.canary is not None:
+            values["consoleCanary"] = self.canary_state()
         self.result["events"].append(dict(event=event, monotonic=time.monotonic(), **values))
         (self.report / "live-transition.json").write_text(json.dumps(self.result, indent=2) + "\n", encoding="utf-8")
+        print("WINDOWS_LIVE_PHASE " + event, flush=True)
+        if "consoleCanary" in values:
+            assert values["consoleCanary"]["alive"], "Same-console canary lost"
 
     def identity(self, pid, *, physical=True):
         handle = self.kernel.OpenProcess(0x1000, False, int(pid))
@@ -120,6 +211,7 @@ class Fixture:
 
     def adopt(self, row):
         assert row is not None
+        assert row["pid"] not in self.protected, "Refusing runner ancestor or console canary adoption"
         assert row["pid"] not in self.owned or self.owned[row["pid"]]["birth"] == row["birth"], "Owned PID reused"
         self.owned[row["pid"]] = row
         return row
@@ -132,6 +224,7 @@ class Fixture:
         return actual
 
     def stop(self, row):
+        assert row["pid"] not in self.protected, "Refusing runner ancestor or console canary termination"
         actual = self.identity(row["pid"], physical=False)
         if actual is None:
             return
@@ -149,6 +242,7 @@ class Fixture:
                       "owned Windows process exit", 15)
 
     def cli(self, *args):
+        self.record("fixture_cli_started", verb=args[0])
         value = subprocess.run([str(self.program), *args], cwd=self.home, env=self.env,
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=45)
         # Entry links and diagnostic secrets remain private; do not put CLI output in failures.
@@ -158,6 +252,7 @@ class Fixture:
                 stdout, stderr = stdout.replace(secret, "<private>"), stderr.replace(secret, "<private>")
             self.record("fixture_cli_failed", verb=args[0], exit=value.returncode,
                         stdout=stdout, stderr=stderr)
+        self.record("fixture_cli_finished", verb=args[0], exit=value.returncode)
         assert value.returncode == 0, dict(command=args[0], exit=value.returncode)
         return value.stdout.strip()
 
@@ -294,7 +389,11 @@ class Fixture:
 
     def chat(self, client, session):
         view = {"id": session, "lease": client.api("attachment_begin", id=session, kind="chat")}
-        assert client.api("chat_open", **view) is True
+        opened = client.api("chat_open", **view)
+        assert isinstance(opened, bool)
+        state = client.api("chat_poll", since=0, **view)
+        assert state["gone"] is False
+        self.record("chat_view_ready", session=session, created=opened, gone=state["gone"])
         return view
 
     def wait_frame(self, client, view, cursor, kind, after=None):
@@ -471,5 +570,9 @@ class Fixture:
         # Product logs can contain private endpoint secrets. Do not upload them.
         for log in self.root.glob("live-*-resident.private.log"):
             log.unlink()
+        try:
+            self.retire_console_canary()
+        except BaseException as error:
+            errors.append(repr(error))
         self.record("owned_fixture_cleaned", errors=errors, cleanupPassed=not errors)
         assert not errors, "Owned fixture cleanup failed"

@@ -78,14 +78,46 @@ def process_birth(handle):
     return times[0].value
 
 
+def progress(event, **values):
+    row = dict(event=event, monotonic=time.monotonic(),
+               utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+               diskFreeBytes=shutil.disk_usage(PRIVATE).free)
+    row.update(values)
+    try:
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory))
+        row["memoryAvailableBytes"] = memory.availablePhysical
+        live = json.loads((REPORT / "live-transition.json").read_text())
+        row["lastLiveEvent"] = live["events"][-1]["event"]
+    except (NameError, OSError, ValueError, IndexError, KeyError):
+        pass
+    with (REPORT / "phase-progress.jsonl").open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row) + "\n")
+    # Only controlled metadata is sent to Actions; never URLs, auth or product output.
+    print("WINDOWS_REPLAY_PROGRESS " + json.dumps(row), flush=True)
+
+
 def checked(args, label, seconds):
     start = time.monotonic()
     with (REPORT / (label + ".stdout.log")).open("xb") as out, (REPORT / (label + ".stderr.log")).open("xb") as err:
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
         proc = subprocess.Popen(args, cwd=SOURCE, env=environment, stdin=subprocess.DEVNULL,
-                                stdout=out, stderr=err, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+                                stdout=out, stderr=err, creationflags=subprocess.CREATE_NEW_CONSOLE,
+                                startupinfo=startup)
         birth = process_birth(proc._handle)
+        progress("owned_command_started", label=label, pid=proc.pid, birth=birth,
+                 timeoutSeconds=seconds, independentHiddenConsole=True)
         try:
-            proc.wait(timeout=seconds)
+            while proc.poll() is None:
+                remaining = seconds - (time.monotonic() - start)
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(args, seconds)
+                try:
+                    proc.wait(timeout=min(10, remaining))
+                except subprocess.TimeoutExpired:
+                    progress("owned_command_running", label=label, pid=proc.pid, birth=birth,
+                             elapsedSeconds=time.monotonic() - start)
         except BaseException:
             # Only the newly owned root and its descendants may be retired.
             if proc.poll() is None and process_birth(proc._handle) == birth:
@@ -98,6 +130,8 @@ def checked(args, label, seconds):
                                            seconds=time.monotonic() - start, pid=proc.pid, birth=birth,
                                            timeoutSeconds=seconds))
             write("commands.json", result["commands"])
+            progress("owned_command_finished", label=label, pid=proc.pid, birth=birth,
+                     exit=proc.poll(), elapsedSeconds=time.monotonic() - start)
     assert proc.returncode == 0, dict(label=label, exit=proc.returncode)
 
 
@@ -117,11 +151,24 @@ def download(url, target, size, expected, *, token=None):
         assert location.startswith("https://")
         # A fresh request drops the API authorization before following the signed redirect.
         response = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(location, timeout=60)
+    progress("frozen_download_started", file=target.name, expectedBytes=size)
     with response, target.open("xb") as stream:
-        shutil.copyfileobj(response, stream, 1024 * 1024)
+        received = 0
+        announced = 0
+        while True:
+            block = response.read(1024 * 1024)
+            if not block:
+                break
+            stream.write(block)
+            received += len(block)
+            if received - announced >= 16 * 1024 * 1024:
+                progress("frozen_download_progress", file=target.name, receivedBytes=received,
+                         expectedBytes=size)
+                announced = received
         stream.flush()
         os.fsync(stream.fileno())
     assert target.stat().st_size == size and digest(target) == expected
+    progress("frozen_download_verified", file=target.name, bytes=size, sha256=expected)
     return dict(bytes=size, sha256=expected)
 
 
@@ -189,6 +236,7 @@ try:
     assert memory.availablePhysical >= CONFIG["minimumMemoryBytes"]
     result["admission"] = dict(diskFreeBytes=shutil.disk_usage(PRIVATE).free,
                                memoryAvailableBytes=memory.availablePhysical)
+    progress("admission_passed", **result["admission"])
     environment = dict(os.environ)
     for key in list(environment):
         if key.endswith("_TOKEN") or key.endswith("_API_KEY") or key in (
@@ -303,6 +351,8 @@ try:
     required = ["msiBoundaryOriginalWorkAlive", "controlledNativeRestartRejoinedOriginalWork",
                 "originalPtyProducerAndPendingAcpPassed", "freshCurrentRoleSessionsPassed"]
     assert all(live[name] is True for name in required)
+    assert live["consoleCanarySurvivedAllProductCleanup"] is True
+    assert live["runnerAncestorsNeverAdoptedOrStopped"] is True
     assert live["controlledNativeRestartDeclared"]
     assert all(not live[name] for name in ["automaticNativeHandoverQualified", "automaticRollbackQualified",
                                          "formalSignedCandidateQualified", "actualInstalledFileOpenBusyQualified"])
