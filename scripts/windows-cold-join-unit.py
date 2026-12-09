@@ -110,8 +110,8 @@ try:
     assert ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)) and memory.availablePhysical >= 2 * 1024**3
     result["admission"] = dict(diskFreeBytes=shutil.disk_usage(private).free, memoryAvailableBytes=memory.availablePhysical)
     info = json.loads((package / "source.json").read_text())
-    assert info["base_commit"] == "346b480356ad966fc1f76fb9ed5956d14bdbe910"
-    assert info["tree"] == "038c5062085542d24c873737c19363caff59e25d" and not info["dirty"]
+    assert info["base_commit"] == "549a13b6b8452d6b359384b0d7c8f1933efc3150"
+    assert info["tree"] == "6c9b4c02902130447d45a242c6418853732e5312" and not info["dirty"]
     result["identity"] = identity(info)
     save("source.json", info)
     subprocess.run(["git", "--git-dir=" + str(package / "source.git"), "fsck", "--strict"],
