@@ -338,7 +338,7 @@ class Fixture:
         stub = Path(os.environ["MSI_LIVE_STUB"])
         assert digest(stub) == self.config["members"][2]["sha256"]
         dialog = self.cli("open", "-d", "--gui", "--title", "Windows MSI ACP " + label, "--",
-                          str(stub), "--extended", "--unique-session")
+                          stub.as_posix(), "--extended", "--unique-session")
         self.sessions.append(dialog)
         pair = dict(terminal=terminal, dialog=dialog, terminalHost=self.host_info(terminal),
                     dialogHost=self.host_info(dialog), generation=self.generation(terminal))
