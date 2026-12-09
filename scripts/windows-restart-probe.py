@@ -56,15 +56,20 @@ kernel.RegisterApplicationRestart.restype = ctypes.c_long
 kernel.UnregisterApplicationRestart.restype = ctypes.c_long
 
 
-def identity(handle, pid):
+def birth(handle):
     times = [w.FILETIME() for _ in range(4)]
     assert kernel.GetProcessTimes(handle, *(ctypes.byref(t) for t in times))
+    return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+
+
+def identity(handle, pid):
+    started = birth(handle)
     image = ctypes.create_unicode_buffer(32768)
     size = w.DWORD(len(image))
     assert kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size))
     session = w.DWORD()
     assert kernel.ProcessIdToSessionId(pid, ctypes.byref(session))
-    return dict(pid=pid, birth=(times[0].dwHighDateTime << 32) | times[0].dwLowDateTime,
+    return dict(pid=pid, birth=started,
                 image=image.value, sessionId=session.value)
 
 
@@ -303,6 +308,8 @@ try:
 except BaseException:
     result["error"] = traceback.format_exc()
 finally:
+    # Preserve the observation and any original error before cleanup can itself fail.
+    save(root / "result.json", result)
     if session_started:
         result["endSessionCode"] = int(rm.RmEndSession(session))
     (root / "stop").touch()
@@ -311,9 +318,23 @@ finally:
         assert row["nonce"] == nonce
         handle = kernel.OpenProcess(0x1000 | 0x100000 | 1, False, row["pid"])
         if not handle:
-            cleanup.append(dict(pid=row["pid"], alreadyExited=True))
+            code = ctypes.get_last_error()
+            assert code == 87, dict(pid=row["pid"], openProcessError=code)
+            cleanup.append(dict(pid=row["pid"], alreadyExited=True, openProcessError=code))
             continue
         try:
+            actual_birth = birth(handle)
+            if actual_birth != row["birth"]:
+                cleanup.append(dict(pid=row["pid"], alreadyExited=True, pidReusedWithoutMutation=True,
+                                    originalBirth=row["birth"], currentBirth=actual_birth))
+                continue
+            state = int(kernel.WaitForSingleObject(handle, 0))
+            if state == 0:
+                # QueryFullProcessImageNameW can fail after exit. A signaled handle needs no action.
+                cleanup.append(dict(pid=row["pid"], birth=actual_birth, alreadyExited=True,
+                                    exactOwnedBirthVerified=True))
+                continue
+            assert state == 258
             actual = identity(handle, row["pid"])
             assert actual["birth"] == row["birth"] and Path(actual["image"]).resolve() == Path(sys.executable).resolve()
             waited = int(kernel.WaitForSingleObject(handle, 5000))

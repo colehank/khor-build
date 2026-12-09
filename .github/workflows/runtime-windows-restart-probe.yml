@@ -3,7 +3,7 @@ run-name: Windows restart mechanism ${{ github.sha }}
 
 on:
   push:
-    branches: [verify/runtime-windows-restart-probe-20261209]
+    branches: [verify/runtime-windows-restart-probe-v2-20261209]
     paths:
       - .github/workflows/runtime-windows-restart-probe.yml
       - scripts/windows-restart-probe.py
