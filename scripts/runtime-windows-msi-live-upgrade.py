@@ -390,12 +390,16 @@ try:
     assert live["nativeDowngradeRejoinedOriginalAndCurrentHosts"] is True
     assert live["previousVersionFreshPtyAndAcpPassed"] is True
     assert live["restoredCurrentRejoinedAllHostGenerations"] is True
+    assert live["automaticCurrentNodeCrashRecoveryPassed"] is True
+    assert live["sameKeeperAcrossOwnedNodeCrash"] is True
+    assert live["bothHostGenerationsAndOnceOnlyApprovalsAcrossCrashPassed"] is True
     assert live["controlledNativeRestartDeclared"]
     assert all(not live[name] for name in ["automaticNativeHandoverQualified", "automaticRollbackQualified",
                                          "formalSignedCandidateQualified", "actualInstalledFileOpenBusyQualified"])
     assert live["events"][-1]["event"] == "owned_fixture_cleaned" and live["events"][-1]["cleanupPassed"]
     result.update(liveMsiBoundaryWorkPreserved=True, controlledWindowsRestartLivePtyAndAcpPassed=True,
                   actualNativeDowngradeAndCurrentRestorationLiveWorkPassed=True,
+                  actualAutomaticCurrentNodeCrashRecoveryWithBothHostGenerationsPassed=True,
                   nativeDowngradeUsesUninstallCurrentThenInstallOfficialPrevious=True,
                   automaticNativeHandoverQualified=False, controlledNativeRestartDeclared=True)
     after = inventory()

@@ -413,7 +413,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22.19.0
-      - name: Keep both host generations across native MSI upgrade downgrade and restoration
+      - name: Recover both host generations after a real node crash and native MSI downgrade
         shell: pwsh
         env:
           SOURCE_PACKAGE: ${{ runner.temp }}/source-package

@@ -538,6 +538,7 @@ class Fixture:
         self.record("fresh_current_role_sessions_interactive", pair=fresh, answer=fresh_response)
         self.result.update(msiBoundaryOriginalWorkAlive=True, controlledNativeRestartRejoinedOriginalWork=True,
                            originalPtyProducerAndPendingAcpPassed=True, freshCurrentRoleSessionsPassed=True)
+        tick = self.automatic_current_node_crash_recovery(current, fresh, tick)
         self.native_downgrade_and_restore(folder, fresh, tick)
         self.close()
 
@@ -547,6 +548,40 @@ class Fixture:
             assert self.host_info(session) == pair[key], "Host or real child changed across native install"
         assert self.generation(pair["terminal"]) == pair["generation"], "PTY generation changed"
         self.same(self.producer)
+
+    def automatic_current_node_crash_recovery(self, resident, fresh, previous_tick):
+        keeper = self.same(self.keepers[-1][1], physical=False)
+        old_view = self.chat(self.client, self.original["dialog"])
+        new_view = self.chat(self.client, fresh["dialog"])
+        old_ask = self.pending(self.client, old_view, "old-host-before-node-crash")
+        new_ask = self.pending(self.client, new_view, "new-host-before-node-crash")
+        self.record("automatic_node_crash_pending_work_ready", resident=resident, keeper=keeper,
+                    originalPair=self.original, currentPair=fresh, oldAsk=old_ask, newAsk=new_ask)
+        # Exact owned PID/FILETIME only; neither the keeper nor any host is stopped.
+        self.stop(resident)
+        self.record("owned_current_node_terminated_for_real_crash", resident=resident, keeper=keeper)
+        # This only reads the endpoint and probes readiness. It does not launch a process.
+        replacement = self.resident(self.config["currentServerSHA256"], dedicated=True)
+        assert (replacement["pid"], replacement["birth"]) != (resident["pid"], resident["birth"])
+        same_keeper = self.same(keeper, physical=False)
+        self.client = self.browser()
+        for pair in [self.original, fresh]:
+            self.pair_continuity(pair)
+            with self.client.attach(pair["terminal"]) as view:
+                self.echo(self.client, view, "AfterAutomaticWindowsNodeRestart")
+        with self.client.attach(self.original["terminal"]) as view:
+            tick = self.tick(self.client, view, previous_tick)
+        old_answer = self.finish(self.client, self.chat(self.client, self.original["dialog"]), old_ask)
+        new_answer = self.finish(self.client, self.chat(self.client, fresh["dialog"]), new_ask)
+        self.record("automatic_current_node_rejoined_both_host_generations", beforeNode=resident,
+                    afterNode=replacement, keeperBefore=keeper, keeperAfter=same_keeper,
+                    originalPair=self.original, currentPair=fresh, latestTick=tick,
+                    oldAnswer=old_answer, newAnswer=new_answer,
+                    noTestLaunchOrMsiDuringCrashRecovery=True)
+        self.result.update(automaticCurrentNodeCrashRecoveryPassed=True,
+                           sameKeeperAcrossOwnedNodeCrash=True,
+                           bothHostGenerationsAndOnceOnlyApprovalsAcrossCrashPassed=True)
+        return tick
 
     def native_transaction(self, action, package, label, destination=None):
         package = Path(package).resolve()
