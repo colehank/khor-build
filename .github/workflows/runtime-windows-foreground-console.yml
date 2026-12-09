@@ -1,0 +1,30 @@
+name: Runtime Windows owned foreground console
+on:
+  push:
+    branches: [verify/runtime-windows-foreground-console-20261210]
+permissions:
+  contents: read
+concurrency:
+  group: runtime-windows-foreground-console-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native-console:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Exercise only newly owned native console boundaries
+        shell: pwsh
+        run: |
+          python -B -S scripts/windows-foreground-console-boundaries.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: foreground-console-boundaries
+          path: ${{ runner.temp }}/foreground-console-evidence
+          if-no-files-found: error
+          retention-days: 7
