@@ -77,6 +77,7 @@ class Fixture:
         self.secrets = set()
         self.current_active = False
         self.owned = {}
+        self.identity_handles = {}
         self.keepers = []
         self.logs = []
         self.sessions = []
@@ -213,8 +214,46 @@ class Fixture:
         assert row is not None
         assert row["pid"] not in self.protected, "Refusing runner ancestor or console canary adoption"
         assert row["pid"] not in self.owned or self.owned[row["pid"]]["birth"] == row["birth"], "Owned PID reused"
+        if row["pid"] not in self.identity_handles:
+            # A query handle keeps the process object and its PID reserved until
+            # cleanup. Retain the original birth checks rather than adopting a
+            # later process that happened to receive an old numeric PID.
+            handle = self.kernel.OpenProcess(0x1000, False, row["pid"])
+            assert handle
+            retained = False
+            try:
+                times = [ctypes.c_uint64() for _ in range(4)]
+                assert self.kernel.GetProcessTimes(handle, *(ctypes.byref(value) for value in times))
+                assert times[0].value == row["birth"], "Owned process changed before identity pin"
+                self.identity_handles[row["pid"]] = (handle, row["birth"])
+                retained = True
+            finally:
+                if not retained:
+                    assert self.kernel.CloseHandle(handle)
+        assert self.identity_handles[row["pid"]][1] == row["birth"]
         self.owned[row["pid"]] = row
         return row
+
+    def release_identity_handles(self):
+        released = []
+        errors = []
+        for pid, (handle, birth) in list(self.identity_handles.items()):
+            try:
+                times = [ctypes.c_uint64() for _ in range(4)]
+                assert self.kernel.GetProcessTimes(handle, *(ctypes.byref(value) for value in times))
+                assert times[0].value == birth
+            except BaseException as error:
+                errors.append(repr(error))
+            finally:
+                if self.kernel.CloseHandle(handle):
+                    del self.identity_handles[pid]
+                    released.append(dict(pid=pid, birth=birth))
+                else:
+                    errors.append("CloseHandle(owned identity) failed")
+        self.record("owned_process_identity_handles_released", identities=released,
+                    remainingHandles=len(self.identity_handles), errors=errors,
+                    noProductProcessStartedStoppedOrPidGuardRelaxed=True)
+        assert not errors and not self.identity_handles, "Owned identity handle cleanup failed"
 
     def same(self, original, *, physical=True):
         actual = self.identity(original["pid"], physical=physical)
@@ -802,6 +841,10 @@ class Fixture:
                 self.unlink_private_resident_log(log)
             except BaseException as error:
                 errors.append(repr(error))
+        try:
+            self.release_identity_handles()
+        except BaseException as error:
+            errors.append(repr(error))
         try:
             self.retire_console_canary()
         except BaseException as error:
