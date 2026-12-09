@@ -1,0 +1,36 @@
+name: Inspect owned native pause retirement boundaries
+run-name: owned pause retirement 3156588c5c644d0ab8447e29cb06bd37
+on:
+  push:
+    branches: [verify/runtime-windows-pause-retirement-20261210]
+permissions:
+  contents: read
+jobs:
+  pause-retirement:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    concurrency:
+      group: runtime-architecture-owned-pause-retirement
+      cancel-in-progress: false
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Inspect owned Python process pause and both retirement boundaries
+        shell: pwsh
+        run: |
+          python -B -S scripts/windows-pause-retirement-boundaries.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-windows-owned-pause-retirement-evidence
+          path: ${{ runner.temp }}/owned-pause-retirement-evidence
+          if-no-files-found: warn
+          retention-days: 7

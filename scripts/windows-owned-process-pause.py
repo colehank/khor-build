@@ -7,6 +7,7 @@ import re
 import runpy
 import sys
 import time
+import traceback
 
 Api = runpy.run_path(str(Path(__file__).with_name('windows-owned-console-action.py')))['Api']
 
@@ -167,9 +168,14 @@ class OwnedPause:
         k = self.api.kernel
         try:
             for handle, row in reversed(list(self.held.values())):
+                stage = "verify_thread_owner"
+                reported_owner = None
                 try:
-                    assert k.GetProcessIdOfThread(handle) == self.target['pid']
+                    reported_owner = k.GetProcessIdOfThread(handle)
+                    assert reported_owner == self.target['pid']
+                    stage = "query_process_exit_before_release"
                     if self._live():
+                        stage = "resume_original_thread"
                         previous = k.ResumeThread(handle)
                         if previous == 0xffffffff and not self._live():
                             self.events.append(dict(event='owned_thread_exited_before_resume', **row))
@@ -178,11 +184,18 @@ class OwnedPause:
                             self.events.append(dict(event='owned_thread_resumed',
                                 resumePreviousCount=int(previous), **row))
                     else:
+                        stage = "query_terminated_thread_exit"
                         code = wintypes.DWORD()
                         assert k.GetExitCodeThread(handle, ctypes.byref(code)) and code.value != 259
                         self.events.append(dict(event='owned_thread_already_terminated', threadExit=int(code.value), **row))
                 except BaseException as error:
                     errors.append(repr(error))
+                    self.events.append(dict(event="owned_thread_release_error", stage=stage,
+                        tid=row["tid"], birth=row["birth"], ownerPid=self.target["pid"],
+                        errorType=type(error).__name__, traceback=traceback.format_exc(),
+                        reportedThreadOwnerPid=reported_owner,
+                        observedThreadExit=code.value if stage == "query_terminated_thread_exit" else None,
+                        lastError=ctypes.get_last_error(), lastErrorMayBeUnchangedOnSuccess=True))
                 finally:
                     if not k.CloseHandle(handle):
                         errors.append('CloseHandle(thread) failed')
