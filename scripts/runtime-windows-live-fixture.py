@@ -271,9 +271,27 @@ class Fixture:
         return keeper
 
     def resident(self, expected, *, dedicated):
+        permission_began = None
         def ready():
+            nonlocal permission_began
             try:
-                endpoint = json.loads((self.store / "endpoint.json").read_text())
+                try:
+                    raw = (self.store / "endpoint.json").read_text()
+                except PermissionError as error:
+                    now = time.monotonic()
+                    if permission_began is None:
+                        permission_began = now
+                    elapsed = now - permission_began
+                    retry = getattr(error, "winerror", None) in [5, 32, 33] and elapsed < 2
+                    self.record("resident_endpoint_read_permission_observed",
+                        winerror=getattr(error, "winerror", None), errno=error.errno,
+                        elapsedSeconds=elapsed, retryWithinOriginalResidentBudget=retry,
+                        maximumContinuousPermissionRetrySeconds=2)
+                    if not retry:
+                        raise
+                    return None
+                permission_began = None
+                endpoint = json.loads(raw)
                 if endpoint.get("ipc_cookie"):
                     self.secrets.add(endpoint["ipc_cookie"])
                 row = self.identity(endpoint["pid"])
