@@ -232,6 +232,13 @@ def native_case():
         fixture.record('automatic_native_downgrade_rejoined_original_work', keeper=keeper, node=old,
             pair=pair, producer=producer, latestTick=down_tick, answer=answer,
             noTestServeStopOrKillSinceInitialLaunch=True)
+        previous_pair = fixture.open_pair('automatic-msi-fresh-previous')
+        for key in ['terminalHost', 'dialogHost']:
+            assert previous_pair[key][0]['sha256'] == cold.CONFIG['oldCliSHA256']
+        previous_chat = fixture.chat(fixture.client, previous_pair['dialog'])
+        previous_ask = fixture.pending(fixture.client, previous_chat, 'previous-host-before-automatic-restoration')
+        continuity(fixture, pair, producer)
+        result.update(freshPreviousPair=previous_pair, previousHostPendingAsk=previous_ask)
         return_chat = fixture.chat(fixture.client, pair['dialog'])
         return_ask = fixture.pending(fixture.client, return_chat, 'automatic-native-current-restoration')
         installed = candidate
@@ -249,6 +256,21 @@ def native_case():
             returned_tick = fixture.tick(fixture.client, view, down_tick)
         returned = fixture.finish(fixture.client, fixture.chat(fixture.client, pair['dialog']), return_ask)
         continuity(fixture, pair, producer)
+        previous_returned = fixture.finish(fixture.client,
+            fixture.chat(fixture.client, previous_pair['dialog']), previous_ask)
+        for retained in [pair, previous_pair]:
+            continuity(fixture, retained, producer)
+            with fixture.client.attach(retained['terminal']) as view:
+                fixture.echo(fixture.client, view, 'BothHostGenerationsAfterAutomaticRestoration')
+        restored_pair = fixture.open_pair('automatic-msi-fresh-restored-current')
+        for key in ['terminalHost', 'dialogHost']:
+            assert restored_pair[key][0]['sha256'] == cold.CONFIG['currentHostSHA256']
+            assert Path(restored_pair[key][0]['image']).name.lower() == 'khor-session-host.exe'
+        restored_chat = fixture.chat(fixture.client, restored_pair['dialog'])
+        restored_answer = fixture.finish(fixture.client, restored_chat,
+            fixture.pending(fixture.client, restored_chat, 'fresh-restored-current-interactive'))
+        for retained in [pair, previous_pair, restored_pair]:
+            continuity(fixture, retained, producer)
         fixture.record('automatic_native_current_restoration_rejoined_original_work', keeper=keeper,
             node=restored, pair=pair, producer=producer, latestTick=returned_tick, answer=returned,
             noTestServeStopOrKillSinceInitialLaunch=True)
@@ -258,7 +280,10 @@ def native_case():
             sameHostsChildrenProducerAndPtyGenerationAcrossBothNativeTransitions=True,
             nativeDowngradeDeclaredAsUninstallCurrentThenInstallOfficialPrevious=True,
             downgradeNode=old, restoredNode=restored, downgradeAnswer=answer, restorationAnswer=returned,
-            downTick=down_tick, returnedTick=returned_tick, noTestServeStopOrKillDuringEitherTransition=True)
+            downTick=down_tick, returnedTick=returned_tick, noTestServeStopOrKillDuringEitherTransition=True,
+            freshPreviousHostsAndOnceOnlyApprovalSurvivedAutomaticRestoration=True,
+            freshRestoredDedicatedRoleHostsAndAcpPassed=True, freshRestoredPair=restored_pair,
+            previousHostRestorationAnswer=previous_returned, freshRestoredAnswer=restored_answer)
     except BaseException as error:
         result.update(errorType=type(error).__name__, stack=traceback.format_tb(error.__traceback__))
     finally:
