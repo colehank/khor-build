@@ -11,7 +11,7 @@ on:
       task:
         required: true
         type: choice
-        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit, windows-msi-upgrade]
+        options: [fast, native, lab, resolve, updates, ios-lab-prepare, ios-lab, ios-keyboard, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-matrix-check, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit, windows-msi-upgrade, windows-msi-live-upgrade]
         default: fast
       native_scope:
         description: Full native suite or an independent SSH continuation
@@ -116,6 +116,28 @@ jobs:
           assert not config["livePtyAcrossUpgradeQualified"] and not config["automaticRollbackQualified"]
           assert not config["actualInstalledFileOpenBusyQualified"] and not config["formalSignedCandidateQualified"]
           PYTHON
+      - name: Validate the frozen MSI live transition controls
+        if: inputs.task == 'windows-msi-live-upgrade'
+        run: |
+          python3 - <<'PYTHON'
+          import ast, json
+          from pathlib import Path
+          root = Path("control/scripts")
+          for name in ["runtime-windows-msi-live-upgrade.py", "runtime-windows-live-fixture.py"]:
+              tree = ast.parse((root / name).read_text(), feature_version=(3, 8))
+              if name.endswith("live-upgrade.py"):
+                  observer = next(n.value.value for n in tree.body if isinstance(n, ast.Assign)
+                                  and any(isinstance(t, ast.Name) and t.id == "OBSERVER" for t in n.targets))
+                  ast.parse(observer, feature_version=(3, 8))
+          config = json.loads((root / "runtime-windows-msi-live-upgrade.json").read_text())
+          assert config["source"] == "6e528fce85fd156126592f74e729da377c5e7b0d"
+          assert config["tree"] == "3a2b7b42964548cfa183f5ef059b72f80123b7b0"
+          assert config["artifact"]["id"] == 16137318498 and config["producerRun"] == 47960574949
+          assert len(config["requiredScenarioKeys"]) == 13 and config["noProductBuild"]
+          assert config["controlledNativeRestartDeclared"] and not config["automaticNativeHandoverQualified"]
+          assert not any(config[k] for k in ["automaticRollbackQualified", "actualInstalledFileOpenBusyQualified",
+                                            "formalSignedCandidateQualified", "wholeGoalComplete"])
+          PYTHON
       - name: Prepare source and trusted control scripts
         env:
           SNAPSHOT_SHA: ${{ inputs.snapshot_sha }}
@@ -210,7 +232,7 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition' && inputs.task != 'runtime-task-census-unit' && inputs.task != 'windows-msi-upgrade'
+    if: inputs.task != 'windows-installed' && inputs.task != 'macos-installed' && inputs.task != 'macos-package-recheck' && inputs.task != 'macos-resource-probe' && inputs.task != 'macos-resource-matrix' && inputs.task != 'macos-resource-matrix-check' && inputs.task != 'macos-resource-sampler-check' && inputs.task != 'macos-runtime-transition' && inputs.task != 'runtime-task-census-unit' && inputs.task != 'windows-msi-upgrade' && inputs.task != 'windows-msi-live-upgrade'
     needs: prepare
     concurrency:
       group: runtime-architecture-hosted-native
@@ -345,6 +367,54 @@ jobs:
         with:
           name: runtime-windows-msi-upgrade-official-baseline-inputs
           path: ${{ runner.temp }}/runtime-windows-msi-upgrade-private/baseline
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows-msi-live-upgrade:
+    if: inputs.task == 'windows-msi-live-upgrade'
+    needs: prepare
+    runs-on: windows-2022
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 60
+    concurrency:
+      group: runtime-architecture-hosted-windows
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dev-source
+          path: ${{ runner.temp }}/source-package
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.19.0
+      - name: Keep real PTY and ACP work across MSI replacement and a controlled native restart
+        shell: pwsh
+        env:
+          SOURCE_PACKAGE: ${{ runner.temp }}/source-package
+          UPGRADE_PRIVATE: ${{ runner.temp }}/runtime-windows-msi-live-upgrade-private
+          REPORT_DIR: ${{ runner.temp }}/runtime-windows-msi-live-upgrade-evidence
+          EXPECTED_SNAPSHOT: ${{ inputs.snapshot_sha }}
+          ARTIFACT_READ_TOKEN: ${{ github.token }}
+        run: |
+          python -B -S "$env:SOURCE_PACKAGE/runtime-windows-msi-live-upgrade.py"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-windows-msi-live-upgrade-evidence
+          path: ${{ runner.temp }}/runtime-windows-msi-live-upgrade-evidence
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: runtime-windows-msi-live-upgrade-official-baseline-inputs
+          path: ${{ runner.temp }}/runtime-windows-msi-live-upgrade-private/baseline
           if-no-files-found: warn
           retention-days: 7
 
@@ -555,7 +625,7 @@ jobs:
           if-no-files-found: warn
 
   retire-snapshot:
-    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit, windows-msi-upgrade]
+    needs: [prepare, development, windows-installed, macos-installed, macos-package-recheck, macos-resource-probe, macos-resource-matrix, macos-resource-sampler-check, macos-runtime-transition, runtime-task-census-unit, windows-msi-upgrade, windows-msi-live-upgrade]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
