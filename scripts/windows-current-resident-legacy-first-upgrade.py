@@ -115,7 +115,7 @@ def upgraded_runtime(fixture, legacy_owner):
             socket.create_connection(('127.0.0.1', endpoint['ipc_port']), timeout=0.25).close()
             socket.create_connection(('127.0.0.1', fixture.port), timeout=0.25).close()
             parents = fixture.process_parents()
-            owner = fixture.identity(parents[node['pid']])
+            owner = fixture.identity(parents[node['pid']], physical=False)
             if owner is None:
                 return None
             if owner['pid'] == legacy_owner['pid']:
@@ -125,6 +125,12 @@ def upgraded_runtime(fixture, legacy_owner):
                 assert owner['birth'] == legacy_owner['birth']
                 mode = 'original_legacy_foreground_keeper'
             else:
+                physical_owner = fixture.identity(owner['pid'])
+                if physical_owner is None:
+                    return None
+                assert physical_owner['birth'] == owner['birth']
+                assert Path(physical_owner['image']).resolve() == Path(owner['image']).resolve()
+                owner = physical_owner
                 assert Path(owner['image']).resolve().is_relative_to((fixture.root / 'runtime').resolve())
                 assert Path(owner['image']).name.lower() == 'khor.exe'
                 assert owner['sha256'] == cold.CONFIG['currentCliSHA256']
@@ -145,6 +151,28 @@ def upgraded_runtime(fixture, legacy_owner):
         except (FileNotFoundError, KeyError, ValueError, ConnectionError, TimeoutError):
             return None
     return fixture.wait_for(ready, 'actual selected runtime after first native upgrade', 85)
+
+
+def legacy_observation(fixture, entry, original_owner, original_node):
+    """Observe retained identities even when MSI has removed their named files."""
+    def process_state(original):
+        result = dict(pid=original['pid'], birth=original['birth'])
+        try:
+            actual = fixture.identity(original['pid'], physical=False)
+            result.update(alive=actual is not None,
+                          sameBirth=actual is not None and actual['birth'] == original['birth'],
+                          observed=actual)
+        except OSError as error:
+            result.update(observationError=type(error).__name__, winerror=getattr(error, 'winerror', None))
+        return result
+    result = dict(legacyEntryPid=entry.pid, legacyEntryBirth=cold.birth(entry._handle),
+                  legacyEntryExit=entry.poll(), keeper=process_state(original_owner),
+                  originalResident=process_state(original_node), mutableExecutableNotRead=True)
+    try:
+        result['registeredKeeperPid'] = int((fixture.store / 'serve.pid').read_text())
+    except (OSError, ValueError) as error:
+        result['receiptObservationError'] = type(error).__name__
+    return result
 
 
 def native_case():
@@ -264,7 +292,16 @@ def native_case():
         installed = candidate
         transaction('/i', candidate, 'first-real-native-upgrade', folder)
         installed_source(cold.CONFIG['packageBuildSource'], True, 'first-upgraded-current')
-        observed = upgraded_runtime(fixture, legacy_owner)
+        result['legacyImmediatelyAfterInstall'] = legacy_observation(fixture, legacy_entry, legacy_owner, old_node)
+        fixture.record('legacy_first_after_install_processes', **result['legacyImmediatelyAfterInstall'])
+        readiness_began = time.monotonic()
+        try:
+            observed = upgraded_runtime(fixture, legacy_owner)
+        finally:
+            result['legacyAtReadinessObservationEnd'] = legacy_observation(fixture, legacy_entry, legacy_owner, old_node)
+            result['readinessObservationElapsedSeconds'] = time.monotonic() - readiness_began
+            fixture.record('legacy_first_readiness_observation_ended', **result['legacyAtReadinessObservationEnd'],
+                elapsedSeconds=result['readinessObservationElapsedSeconds'])
         assert (observed['node']['pid'], observed['node']['birth']) != (old_node['pid'], old_node['birth'])
         result.update(observedFirstUpgrade=observed, legacyForegroundExit=legacy_entry.poll())
         fixture.record('legacy_first_actual_runtime_observed', **observed,
