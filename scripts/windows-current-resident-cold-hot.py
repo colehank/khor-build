@@ -76,8 +76,8 @@ def prepare():
     os.environ.update(UPGRADE_PRIVATE=str(PRIVATE), REPORT_DIR=str(REPORT), SOURCE_PACKAGE=str(CONTROL))
     packet = Path(os.environ['RUNNER_TEMP']) / 'current-resident-frozen-source'
     info = json.loads((packet / 'source.json').read_text())
-    assert info['base_commit'] == CONFIG['source'] == '346b480356ad966fc1f76fb9ed5956d14bdbe910'
-    assert info['tree'] == CONFIG['tree'] == '038c5062085542d24c873737c19363caff59e25d'
+    assert info['base_commit'] == CONFIG['source'] == '549a13b6b8452d6b359384b0d7c8f1933efc3150'
+    assert info['tree'] == CONFIG['tree'] == '6c9b4c02902130447d45a242c6418853732e5312'
     assert info['snapshot_commit'] == CONFIG['producerSnapshot'] and not info['dirty']
     assert info['build_commit'] == CONFIG['packageBuildSource'] and re.fullmatch('[0-9a-f]{40}', info['build_commit'])
     assert CONFIG['observeResidentRoles'] is True
