@@ -1,8 +1,8 @@
 name: Verify current Windows legacy keeper first upgrade
-run-name: legacy MSI sequence diagnostic b4cb21237bb74c53b73d4b8c5197d8ee
+run-name: legacy MSI move-first diagnostic 072fc22343314b58ad19188438e5b2a2
 on:
   push:
-    branches: [verify/runtime-windows-legacy-sequence-diagnostic-v2-20261210]
+    branches: [verify/runtime-windows-legacy-move-first-diagnostic-20261210]
 permissions:
   contents: read
   actions: read
@@ -16,7 +16,7 @@ jobs:
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
-      RESIDENT_REQUEST_ID: b4cb21237bb74c53b73d4b8c5197d8ee
+      RESIDENT_REQUEST_ID: 072fc22343314b58ad19188438e5b2a2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: runtime-windows-current-resident-legacy-sequence-diagnostic-evidence
-          path: ${{ runner.temp }}/runtime-windows-current-resident-legacy-sequence-diagnostic-evidence
+          name: runtime-windows-current-resident-legacy-move-first-diagnostic-evidence
+          path: ${{ runner.temp }}/runtime-windows-current-resident-legacy-move-first-diagnostic-evidence
           if-no-files-found: warn
           retention-days: 7

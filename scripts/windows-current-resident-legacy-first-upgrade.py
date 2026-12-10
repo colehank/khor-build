@@ -19,7 +19,7 @@ import urllib.request
 import uuid
 
 CONTROL = Path(__file__).resolve().parent
-PREFIX = 'runtime-windows-current-resident-legacy-sequence-diagnostic'
+PREFIX = 'runtime-windows-current-resident-legacy-move-first-diagnostic'
 PRIVATE = Path(os.environ['RUNNER_TEMP']) / (PREFIX + '-private')
 REPORT = Path(os.environ['RUNNER_TEMP']) / (PREFIX + '-evidence')
 spec = importlib.util.spec_from_file_location('original_current_msi_source_fixture',
@@ -39,7 +39,8 @@ def controls():
     result = cold.control_inputs()
     result[Path(__file__).name] = cold.digest(__file__)
     result['windows-msi-upgrade-sequence-transform.py'] = cold.digest(CONTROL / 'windows-msi-upgrade-sequence-transform.py')
-    assert len(result) == 7
+    result['windows-msi-move-first-transform.py'] = cold.digest(CONTROL / 'windows-msi-move-first-transform.py')
+    assert len(result) == 8
     return result
 
 
@@ -203,7 +204,7 @@ def native_case():
         shutil.copyfile(package / cold.CONFIG['members'][0]['name'], candidate)
         assert cold.digest(candidate) == cold.CONFIG['members'][0]['sha256']
         transform_spec = importlib.util.spec_from_file_location('owned_sequence_transform',
-            CONTROL / 'windows-msi-upgrade-sequence-transform.py')
+            CONTROL / 'windows-msi-move-first-transform.py')
         transform_module = importlib.util.module_from_spec(transform_spec)
         transform_spec.loader.exec_module(transform_module)
         upgrade_transform = transform_module.prepare_transform(candidate,
@@ -259,7 +260,7 @@ def native_case():
             row['rawMsiLog'] = dict(name=target.name, bytes=target.stat().st_size, sha256=cold.digest(target))
             if label == 'first-real-native-upgrade':
                 row.update(diagnosticOnlyMsiProperty=dict(MSIRESTARTMANAGERCONTROL='Disable', TRANSFORMS=str(upgrade_transform)),
-                    onlySequenceTransformAndRmArgumentsAdded=True, noAcceptanceQualification=True)
+                    onlyNativeQualifiedMoveFirstTransformAndRmArgumentsAdded=True, noAcceptanceQualification=True)
             result['transactions'].append(row)
             write(REPORT / (label + '.transaction.json'), row)
             assert value.returncode in [0, 3010], 'Real MSI transaction failed'
@@ -324,6 +325,8 @@ def native_case():
             diagnosticOnlyMsiProperty=dict(MSIRESTARTMANAGERCONTROL='Disable', TRANSFORMS=str(upgrade_transform)),
             actualInstalledFiles={p.name: dict(bytes=p.stat().st_size, sha256=cold.digest(p))
                 for p in folder.iterdir() if p.name in ['khor.exe','khor-server.exe','khor-session-host.exe']},
+            retainedBackupFiles={p.name: dict(bytes=p.stat().st_size, sha256=cold.digest(p))
+                for p in folder.glob('khor-retained-*.exe')},
             originalDurableWork=[])
         for original in pair['terminalHost'] + pair['dialogHost'] + [producer]:
             actual = fixture.identity(original['pid'], physical=False)
@@ -452,7 +455,7 @@ if __name__ == '__main__':
     write(REPORT / 'control-after.json', controls_after)
     assert before == after and controls_before == controls_after
     write(REPORT / 'controller-result.json', dict(exit=code, pid=child.pid, birth=born,
-        timeoutSeconds=1800, sourceUnchanged=True, actualSevenConsumedControlsUnchanged=True,
+        timeoutSeconds=1800, sourceUnchanged=True, actualEightConsumedControlsUnchanged=True,
         defaultStacks=True, noProductBuild=True, failedBootRollbackStillUnqualified=True,
         legacyFirstUpgradeScopeNeedsRawIndependentAudit=True, wholeGoalComplete=False))
     raise SystemExit(code)
