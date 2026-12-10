@@ -7,6 +7,7 @@ import re
 import runpy
 import sys
 import time
+import traceback
 
 Api = runpy.run_path(str(Path(__file__).with_name('windows-owned-console-action.py')))['Api']
 
@@ -39,6 +40,8 @@ class OwnedPause:
         self.released = False
         self._same_owner()
         k = self.api.kernel
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.WaitForSingleObject.restype = wintypes.DWORD
         k.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.OpenThread.restype = wintypes.HANDLE
         k.GetProcessIdOfThread.argtypes = [wintypes.HANDLE]
@@ -106,7 +109,7 @@ class OwnedPause:
     def pause(self):
         assert self.process is None and not self.held and not self.released
         self._same_owner()
-        self.process = self.api.kernel.OpenProcess(0x1000, False, self.target['pid'])
+        self.process = self.api.kernel.OpenProcess(0x101000, False, self.target['pid'])
         assert self.process and self._live()
         began = time.monotonic()
         stable = 0
@@ -165,24 +168,55 @@ class OwnedPause:
             return
         errors = []
         k = self.api.kernel
+        retirement_confirmed = False
+
+        def confirm_retirement():
+            nonlocal retirement_confirmed
+            assert not self._live()
+            if not retirement_confirmed:
+                began = time.monotonic()
+                result = k.WaitForSingleObject(self.process, 2000)
+                self.events.append(dict(event='owned_terminated_process_waited',
+                    pid=self.target['pid'], birth=self.target['birth'], waitResult=int(result),
+                    elapsedSeconds=time.monotonic() - began, waitLimitMilliseconds=2000))
+                assert result == 0, 'The exact owned process has not completed termination'
+                assert not self._live()
+                retirement_confirmed = True
+
         try:
             for handle, row in reversed(list(self.held.values())):
+                stage = "verify_thread_owner"
+                reported_owner = None
                 try:
-                    assert k.GetProcessIdOfThread(handle) == self.target['pid']
+                    reported_owner = k.GetProcessIdOfThread(handle)
+                    assert reported_owner == self.target['pid']
+                    stage = "query_process_exit_before_release"
                     if self._live():
+                        stage = "resume_original_thread"
                         previous = k.ResumeThread(handle)
                         if previous == 0xffffffff and not self._live():
+                            stage = 'wait_for_terminated_process'
+                            confirm_retirement()
                             self.events.append(dict(event='owned_thread_exited_before_resume', **row))
                         else:
                             assert previous == row['previousSuspendCount'] + 1
                             self.events.append(dict(event='owned_thread_resumed',
                                 resumePreviousCount=int(previous), **row))
                     else:
+                        stage = 'wait_for_terminated_process'
+                        confirm_retirement()
+                        stage = "query_terminated_thread_exit"
                         code = wintypes.DWORD()
                         assert k.GetExitCodeThread(handle, ctypes.byref(code)) and code.value != 259
                         self.events.append(dict(event='owned_thread_already_terminated', threadExit=int(code.value), **row))
                 except BaseException as error:
                     errors.append(repr(error))
+                    self.events.append(dict(event="owned_thread_release_error", stage=stage,
+                        tid=row["tid"], birth=row["birth"], ownerPid=self.target["pid"],
+                        errorType=type(error).__name__, traceback=traceback.format_exc(),
+                        reportedThreadOwnerPid=reported_owner,
+                        observedThreadExit=code.value if stage == "query_terminated_thread_exit" else None,
+                        lastError=ctypes.get_last_error(), lastErrorMayBeUnchangedOnSuccess=True))
                 finally:
                     if not k.CloseHandle(handle):
                         errors.append('CloseHandle(thread) failed')
