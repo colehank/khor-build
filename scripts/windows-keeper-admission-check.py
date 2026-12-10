@@ -89,7 +89,7 @@ def checked(args, name, seconds, cwd):
 def inventory():
     assert subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD^{tree}"], env=environment, text=True).strip() == info["tree"]
     expected = git_map(source, info["build_commit"])
-    assert len(expected) == 3579
+    assert len(expected) == 3582
     actual = {name: sha(source / name) for name in expected}
     assert actual == expected
     assert not subprocess.check_output(["git", "-C", str(source), "status", "--porcelain"], env=environment)
@@ -109,8 +109,8 @@ try:
     assert ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)) and memory.availablePhysical >= 2 * 1024**3
     result["admission"] = dict(diskFreeBytes=shutil.disk_usage(private).free, memoryAvailableBytes=memory.availablePhysical)
     info = json.loads((package / "source.json").read_text())
-    assert info["base_commit"] == "2edbc65caa0d46e9fc94aeeebcd882a64b6e59ab"
-    assert info["tree"] == "ebbeba071c1df5dce9c37ebe2bf8f5d9187daaff" and not info["dirty"]
+    assert info["base_commit"] == "92b2189ce8b3e65d448ae6968880622b538917e8"
+    assert info["tree"] == "4bcf0d4b6ce9e02ad3a9b215cfaf40e97a2b53f1" and not info["dirty"]
     result["identity"] = identity(info)
     save("source.json", info)
     subprocess.run(["git", "--git-dir=" + str(package / "source.git"), "fsck", "--strict"],
