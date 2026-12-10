@@ -389,6 +389,8 @@ def native_case():
         result.update(exit=0, diagnosticOriginalAssertionsReached=True, legacyFirstSuccessfulUpgradeQualified=False,
             actualDedicatedNodeAndCurrentPrivateKeeperObserved=True,
             originalLegacyKeeperGracefullyRetired=True)
+    except BaseException as error:
+        result.update(errorType=type(error).__name__, stack=traceback.format_tb(error.__traceback__))
     finally:
         errors = []
         if fixture is not None:
