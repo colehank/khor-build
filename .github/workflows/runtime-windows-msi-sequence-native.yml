@@ -1,8 +1,8 @@
 name: Inspect native MSI sequence transform without installation
-run-name: native MSI sequence f80e8289e9e943a3b12b333c4874f612
+run-name: native MSI sequence acd13d9813144fe296890d71623649fa
 on:
   push:
-    branches: [verify/runtime-windows-msi-sequence-native-20261210]
+    branches: [verify/runtime-windows-msi-sequence-native-v2-20261210]
 permissions:
   contents: read
   actions: read

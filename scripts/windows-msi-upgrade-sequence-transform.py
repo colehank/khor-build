@@ -147,14 +147,27 @@ def prepare_transform(package, expected_sha, private, report):
         api.check('MsiDatabaseApplyTransformW', view, str(transform), 0x100)
         differences = api.sql(view, 'SELECT `Table`,`Column`,`Row`,`Data`,`Current` FROM `_TransformView`',
                               ['Table', 'Column', 'Row', 'Data', 'Current'])
+        with (report / 'native-transform-view.json').open('x', encoding='utf-8') as f:
+            json.dump(dict(differences=differences, originalSequence=before, expectedSequence=list(expected.values()),
+                transformSHA256=digest(transform), originalPackageSHA256=expected_sha), f, indent=2)
         assert differences and all(r['Table'] == 'InstallExecuteSequence' for r in differences)
         assert all(r['Row'] in ['RemoveExistingProducts', 'InstallExecute'] for r in differences)
-        assert all(r['Column'] in ['Sequence', 'INSERT'] for r in differences)
         changes = [r for r in differences if r['Row'] == 'RemoveExistingProducts']
         assert len(changes) == 1 and changes[0]['Column'] == 'Sequence'
         assert changes[0]['Data'] == str(remove) and changes[0]['Current'] == str(old_remove)
         inserted_rows = [r for r in differences if r['Row'] == 'InstallExecute']
-        assert len(inserted_rows) == int(inserted) and all(r['Column'] == 'INSERT' for r in inserted_rows)
+        if inserted:
+            markers = [r for r in inserted_rows if r['Column'] == 'INSERT']
+            assert len(markers) == 1
+            assert all(r['Data'] is None and r['Current'] is None for r in markers)
+            cells = [r for r in inserted_rows if r['Column'] != 'INSERT']
+            assert all(r['Column'] in ['Action', 'Condition', 'Sequence'] for r in cells)
+            assert len({r['Column'] for r in cells}) == len(cells)
+            for row in cells:
+                assert row['Data'] == expected['InstallExecute'][row['Column']]
+                assert row['Current'] in [None, '']
+        else:
+            assert not inserted_rows
         destination = api.open(applied, writable=True)
         handles.append(destination)
         api.check('MsiDatabaseApplyTransformW', destination, str(transform), 0)
