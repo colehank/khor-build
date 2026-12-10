@@ -1,0 +1,40 @@
+{
+  "nonce": "3f0381c32ba947dcb97900dec5b737f7",
+  "repository": "colehank/khor-build",
+  "cases": {
+    "baseline": {
+      "schema": 1,
+      "base_commit": "98a80d58cfb1d4d94ad71f879bd87e23d78c6257",
+      "tree": "6671914674aaf46d7fe7a2d66cd6fafc88e6c816",
+      "dirty": false,
+      "created_at": "2026-12-10T20:24:53.004248+00:00",
+      "excluded_untracked_count": 0,
+      "snapshot_commit": "e84a84e699b0f81c21e6cc5e6c8f07100971ba1d",
+      "repository": "colehank/khor-build",
+      "snapshot_ref": "snapshots/runtime-publication-3f0381c32ba947dcb97900dec5b737f7-baseline"
+    },
+    "candidate": {
+      "schema": 1,
+      "base_commit": "5ab7400ef7cd1ea6f8123b2e6377797a40f162b6",
+      "tree": "1f469566dc104d60eb6b24c2e1709b576dd5d39a",
+      "dirty": false,
+      "created_at": "2026-12-10T20:24:53.389480+00:00",
+      "excluded_untracked_count": 0,
+      "snapshot_commit": "28f273867bae4db0960559f8df063d4364c53a44",
+      "repository": "colehank/khor-build",
+      "snapshot_ref": "snapshots/runtime-publication-3f0381c32ba947dcb97900dec5b737f7-candidate"
+    }
+  },
+  "regressionName": "tests::fresh_publication_reads_back_once_and_existing_images_are_revalidated",
+  "expectedOnlyBaselineLinuxFailure": true,
+  "packages": [
+    "khor-runtime",
+    "khor-update"
+  ],
+  "cargoJobs": 1,
+  "releaseDefaultProfileAndStacks": true,
+  "perBuildSeconds": 1200,
+  "perLibrarySeconds": 300,
+  "onlyLibraryCounterfactualAndContractsNotShippingResourceOrWholeGoalQualification": true,
+  "wholeGoalComplete": false
+}

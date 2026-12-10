@@ -1,0 +1,62 @@
+name: Runtime publication verification
+run-name: runtime publication verification 3f0381c32ba947dcb97900dec5b737f7
+
+on:
+  push:
+    branches: [verify/runtime-publication-units-20261211]
+    paths: [.github/workflows/runtime-publication.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Native contracts (${{ matrix.os }}, ${{ matrix.source.lane }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, windows-2025]
+        source:
+          - lane: baseline
+            snapshot: e84a84e699b0f81c21e6cc5e6c8f07100971ba1d
+          - lane: candidate
+            snapshot: 28f273867bae4db0960559f8df063d4364c53a44
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve the exact signed and tracked source bytes
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.source.snapshot }}
+          path: snapshot
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Run the original counterfactual and all native library cases
+        run: |
+          runner_python=python3
+          if [[ "$RUNNER_OS" == Windows ]]; then runner_python=python; fi
+          "$runner_python" control/scripts/runtime-publication-units.py "${{ matrix.source.lane }}" "$GITHUB_WORKSPACE/snapshot" "$RUNNER_TEMP/publication-${{ matrix.source.lane }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: publication-reports-${{ matrix.os }}-${{ matrix.source.lane }}
+          path: ${{ runner.temp }}/publication-${{ matrix.source.lane }}/reports
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: publication-images-${{ matrix.os }}-${{ matrix.source.lane }}
+          path: ${{ runner.temp }}/publication-${{ matrix.source.lane }}/actual-test-images.zip
+          if-no-files-found: warn
+          retention-days: 7
