@@ -139,10 +139,30 @@ def verify():
         assert installation[key] is True, key
     assert installation['installed_windows_shell_selection']
     msi = unique(package_images, 'khor-windows-x86_64.msi')
-    assert package['files'] == {msi.name: dict(sha256=sha(msi), bytes=msi.stat().st_size)}
+    wix = unique(package_images, 'msi-tables.json').parent
+    expected_wix = {'main.wxs', 'LICENSE-MIT', 'provenance.json', 'msi-tables.json'}
+    assert {p.name for p in wix.iterdir()} == expected_wix and wix.name == 'windows-wix'
+    expected_package_files = {msi.name: dict(sha256=sha(msi), bytes=msi.stat().st_size)}
+    for name in sorted(expected_wix):
+        item = wix / name
+        assert item.is_file() and not item.is_symlink()
+        expected_package_files['windows-wix/' + name] = dict(sha256=sha(item), bytes=item.stat().st_size)
+    assert package['files'] == expected_package_files
+    provenance = read(wix / 'provenance.json')
+    tables = read(wix / 'msi-tables.json')
+    assert provenance['upstreamGitBlob'] == 'dec39dadb4bc9160d108d19094987ada2a6eb996'
+    assert provenance['tauriCliVersion'] == '2.12.1'
+    assert provenance['sourceSHA256'] == original['apps/gui/packaging/windows-runtime.wxs']
+    assert provenance['templateSHA256'] == sha(wix / 'main.wxs')
+    assert provenance['authoredBeforeBundlingAndSigning'] and provenance['noPostSigningMsiEditOrExternalTransform']
+    assert tables['msiSHA256'] == sha(msi) and tables['readOnlyInspection'] and tables['noPostSigningMsiMutation']
+    assert tables['productCode'].strip('{}').upper() == provenance['productCode']
+    assert tables['sequence'] == dict(MoveFiles='3800', InstallExecute='3850', RemoveExistingProducts='3851',
+                                     InstallFiles='4000', InstallFinalize='6600')
     assert read(unique(package_images, 'receipt.json')) == package
     for name in ['khor-windows-x86_64.msi', 'receipt.json', 'acp-stub.exe']:
         shutil.copy2(unique(package_images, name), PACKAGE / name)
+    shutil.copytree(wix, PACKAGE / 'windows-wix')
     copy_receipts(native, 'native-source')
     copy_receipts(installed, 'package-source')
     write(RECEIPTS / 'windows-stage-join.json', dict(identity=context, stageResults=needs,

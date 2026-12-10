@@ -1,4 +1,4 @@
-"""Check both integration libraries, then run thirty-one actual Windows readiness, selection, catalog and foreground boundary tests."""
+"""Check both integration libraries, then run thirty-three actual Windows readiness, selection, catalog and foreground boundary tests."""
 from pathlib import Path
 import ctypes
 import hashlib
@@ -90,7 +90,7 @@ def checked(args, name, seconds, cwd):
 def inventory():
     assert subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD^{tree}"], env=environment, text=True).strip() == info["tree"]
     expected = git_map(source, info["build_commit"])
-    assert len(expected) == 3581
+    assert len(expected) == 3585
     actual = {name: sha(source / name) for name in expected}
     assert actual == expected
     assert not subprocess.check_output(["git", "-C", str(source), "status", "--porcelain"], env=environment)
@@ -110,8 +110,8 @@ try:
     assert ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)) and memory.availablePhysical >= 2 * 1024**3
     result["admission"] = dict(diskFreeBytes=shutil.disk_usage(private).free, memoryAvailableBytes=memory.availablePhysical)
     info = json.loads((package / "source.json").read_text())
-    assert info["base_commit"] == "549a13b6b8452d6b359384b0d7c8f1933efc3150"
-    assert info["tree"] == "6c9b4c02902130447d45a242c6418853732e5312" and not info["dirty"]
+    assert info["base_commit"] == "de4e546ad8f0d5f5b7f5813549a8c0bebdaac448"
+    assert info["tree"] == "82735874cd2ebea8e20cbb6431bc02d8129b4f2c" and not info["dirty"]
     result["identity"] = identity(info)
     save("source.json", info)
     subprocess.run(["git", "--git-dir=" + str(package / "source.git"), "fsck", "--strict"],
@@ -145,7 +145,7 @@ try:
     save("checked-libraries.json", checked_libraries)
     result["actualWindowsNodeAndCommandsLibraryTypecheckPassed"] = True
     save("typecheck-checkpoint.json", result)
-    packages = {'khor-runtime': ['tests::resident_catalog_usage_collection_and_contracts_include_reserved_and_live_images', 'tests::unknown_resident_catalogs_are_reported_without_adoption_or_deletion', 'tests::resident_catalog_junction_is_reported_without_following_its_target', 'tests::resident_catalog_enumeration_is_bounded_and_retains_overflow_entries', 'tests::recovery_reservation_retains_an_identity_without_trusting_or_adopting_an_image', 'tests::an_idle_generation_missing_its_lease_does_not_block_known_live_contracts', 'tests::durable_reservation_preserves_the_pending_image_and_both_existing_selections', 'windows_foreground::tests::windows_foreground_stop_is_explicit_and_survives_client_handle_close', 'windows_foreground::tests::windows_foreground_stop_reaches_only_its_event_and_remains_signalled', 'windows_foreground::tests::windows_foreground_client_can_disappear_before_keeper_opens_event', 'windows_foreground::tests::windows_foreground_output_appends_after_partial_reads_and_closes_cleanly'], 'khor-node': ['keeper::selection::tests::another_supervisor_cannot_mutate_the_same_selection', 'keeper::selection::tests::corrupt_previous_is_retained_while_verified_current_remains_available', 'keeper::selection::tests::failed_state_replacement_keeps_previous_reservation', 'keeper::selection::tests::independent_node_catalogs_do_not_release_each_others_images', 'keeper::selection::tests::missing_previous_does_not_block_valid_current_or_adopt_a_missing_image', 'keeper::selection::tests::readiness_commit_retains_exactly_current_and_previous_reservations', 'keeper::selection::tests::reopening_rejects_unconfirmed_replacement_and_keeps_ready_images', 'keeper::selection::tests::unknown_selection_schema_is_retained_without_adoption', 'keeper::tests::readiness_fingerprint_does_not_select_an_absent_installation', 'keeper::tests::readiness_fingerprint_sees_a_replacement_with_identical_size_and_time', 'link::resident_readiness_tests::readiness_deadline_includes_a_listener_that_accepts_but_never_answers', 'link::resident_readiness_tests::readiness_does_not_treat_a_refused_cookie_as_service_readiness', 'link::resident_readiness_tests::readiness_rechecks_the_exact_publication_after_the_reply', 'link::resident_readiness_tests::readiness_refuses_another_pid_without_contacting_its_listener', 'link::resident_readiness_tests::readiness_requires_authenticated_reply_with_both_published_framings', 'keeper::selection::tests::contended_supervisor_is_busy_until_owner_drops', 'keeper::selection::tests::contended_supervisor_does_not_parse_or_rewrite_saved_state', 'keeper::selection::tests::invalid_supervisor_lock_is_not_reported_as_busy', 'keeper::tests::cancelled_contender_does_not_replace_the_owner_receipt', 'keeper::tests::unready_owner_times_out_without_replacing_its_receipt']}
+    packages = {'khor-runtime': ['tests::resident_catalog_usage_collection_and_contracts_include_reserved_and_live_images', 'tests::unknown_resident_catalogs_are_reported_without_adoption_or_deletion', 'tests::resident_catalog_junction_is_reported_without_following_its_target', 'tests::resident_catalog_enumeration_is_bounded_and_retains_overflow_entries', 'tests::recovery_reservation_retains_an_identity_without_trusting_or_adopting_an_image', 'tests::an_idle_generation_missing_its_lease_does_not_block_known_live_contracts', 'tests::durable_reservation_preserves_the_pending_image_and_both_existing_selections', 'windows_foreground::tests::windows_foreground_stop_is_explicit_and_survives_client_handle_close', 'windows_foreground::tests::windows_foreground_stop_reaches_only_its_event_and_remains_signalled', 'windows_foreground::tests::windows_foreground_client_can_disappear_before_keeper_opens_event', 'windows_foreground::tests::windows_foreground_output_appends_after_partial_reads_and_closes_cleanly'], 'khor-node': ['keeper::selection::tests::another_supervisor_cannot_mutate_the_same_selection', 'keeper::selection::tests::corrupt_previous_is_retained_while_verified_current_remains_available', 'keeper::selection::tests::failed_state_replacement_keeps_previous_reservation', 'keeper::selection::tests::independent_node_catalogs_do_not_release_each_others_images', 'keeper::selection::tests::missing_previous_does_not_block_valid_current_or_adopt_a_missing_image', 'keeper::selection::tests::readiness_commit_retains_exactly_current_and_previous_reservations', 'keeper::selection::tests::reopening_rejects_unconfirmed_replacement_and_keeps_ready_images', 'keeper::selection::tests::unknown_selection_schema_is_retained_without_adoption', 'keeper::tests::readiness_fingerprint_does_not_select_an_absent_installation', 'keeper::tests::readiness_fingerprint_sees_a_replacement_with_identical_size_and_time', 'link::resident_readiness_tests::readiness_deadline_includes_a_listener_that_accepts_but_never_answers', 'link::resident_readiness_tests::readiness_does_not_treat_a_refused_cookie_as_service_readiness', 'link::resident_readiness_tests::readiness_rechecks_the_exact_publication_after_the_reply', 'link::resident_readiness_tests::readiness_refuses_another_pid_without_contacting_its_listener', 'link::resident_readiness_tests::readiness_requires_authenticated_reply_with_both_published_framings', 'keeper::selection::tests::contended_supervisor_is_busy_until_owner_drops', 'keeper::selection::tests::contended_supervisor_does_not_parse_or_rewrite_saved_state', 'keeper::selection::tests::invalid_supervisor_lock_is_not_reported_as_busy', 'keeper::tests::cancelled_contender_does_not_replace_the_owner_receipt', 'keeper::tests::unready_owner_times_out_without_replacing_its_receipt', 'keeper::selection::tests::only_the_committed_program_under_a_live_supervisor_is_confirmed', 'win_process::tests::a_readonly_observation_keeps_identity_but_never_calls_an_exited_process_live']}
     result["packages"] = {}
     for package_name, expected in packages.items():
         stem = package_name.replace("-", "_")
@@ -190,8 +190,8 @@ try:
         assert sha(program) == frozen["runnableSHA256"] and sha(compiled) == frozen["compiledSHA256"]
         result["packages"][package_name] = dict(cases=cases, frozen=frozen)
         save("unit-result.json", result)
-    assert len(packages["khor-runtime"]) == 11 and len(packages["khor-node"]) == 20
-    result.update(exit=0, thirtyOneNamedNativeBoundaryTestsPassed=True, expected=packages,
+    assert len(packages["khor-runtime"]) == 11 and len(packages["khor-node"]) == 22
+    result.update(exit=0, thirtyThreeNamedNativeBoundaryTestsPassed=True, expected=packages,
                   fullNodeAndRuntimeLibrariesActuallyCompiled=True, defaultThreadStacks=True)
 except BaseException as error:
     result.update(error=repr(error), traceback=traceback.format_exc())
@@ -200,9 +200,9 @@ finally:
         try:
             after = inventory()
             save("source-after.json", after)
-            result["allTracked3581SourceBytesBeforeAfterUnchanged"] = after == before
+            result["allTracked3585SourceBytesBeforeAfterUnchanged"] = after == before
         except BaseException as error:
             result.update(exit=1, sourceAfterError=repr(error))
     save("unit-result.json", result)
-    print(json.dumps({k:v for k,v in result.items() if k in ["exit", "thirtyOneNamedNativeBoundaryTestsPassed", "wholeGoalComplete"]}), flush=True)
+    print(json.dumps({k:v for k,v in result.items() if k in ["exit", "thirtyThreeNamedNativeBoundaryTestsPassed", "wholeGoalComplete"]}), flush=True)
 sys.exit(result["exit"])

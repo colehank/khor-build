@@ -565,6 +565,7 @@ jobs:
           path: |
             product/desktop-product/*.msi
             product/desktop-product/receipt.json
+            product/desktop-product/windows-wix/*
             product/target/x86_64-pc-windows-msvc/release/acp-stub.exe
           if-no-files-found: warn
           retention-days: 7
@@ -991,7 +992,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Check both libraries and run thirty-one native boundary cases
+      - name: Check both libraries and run thirty-three native boundary cases
         shell: pwsh
         env:
           SOURCE_PACKAGE: ${{ runner.temp }}/source-package
