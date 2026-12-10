@@ -111,19 +111,6 @@ def main(result):
         protected.add(pid)
         pid = parents.get(pid, 0)
     owned, logs = [], []
-    protected_handles = []
-
-    def pin_protected_identities():
-        for pid in sorted(protected):
-            entry = api.identity(pid, False)
-            assert entry is not None
-            handle = api.kernel.OpenProcess(0x1000, False, pid)
-            assert handle
-            protected_handles.append((handle, entry))
-            values = [ctypes.c_uint64() for _ in range(4)]
-            assert api.kernel.GetProcessTimes(handle, *(ctypes.byref(value) for value in values))
-            assert values[0].value == entry['birth']
-        result['protectedIdentityPins'] = [entry for _, entry in protected_handles]
 
     def launch(name):
         root = REPORT / name
@@ -140,6 +127,22 @@ def main(result):
         assert ready['pid'] == process.pid and ready['nonce'] == nonce
         assert len(set(ready['workerThreads'] + [ready['mainThread']])) == 9
         write(root / 'launch.json', dict(identity=entry, nonce=nonce, ready=ready))
+        if entry['pid'] in protected:
+            # The ancestry snapshot can contain an already exited ancestor's
+            # PID. Keep every protected PID guard. This newly owned Python
+            # child retires itself through its nonce-bound private stop file;
+            # its retained Popen handle reserves the reused ID for this run.
+            (root / 'stop').touch(exist_ok=False)
+            assert process.wait(timeout=10) == 0
+            assert api.identity(entry['pid'], False) is None
+            retired = root.with_name('reserved-' + name + '-' + str(entry['pid']))
+            assert not retired.exists()
+            root.rename(retired)
+            collisions = result.setdefault('protectedPidCollisionsNaturallyRetired', [])
+            collisions.append(dict(identity=entry, nonce=nonce, evidenceDirectory=retired.name,
+                ownPopenBirth=entry['birth'], naturalExit=0, noNativePauseOrTerminate=True))
+            assert len(collisions) <= len(protected)
+            return launch(name)
         return process, entry, root, nonce
 
     def stop(process, entry):
@@ -151,7 +154,6 @@ def main(result):
         assert api.identity(entry['pid'], False) is None
 
     try:
-        pin_protected_identities()
         canary, canary_entry, canary_root, canary_nonce = launch('canary')
         protected.add(canary_entry['pid'])
         result.update(parent=parent, canary=canary_entry, protectedPids=sorted(protected))
@@ -245,21 +247,13 @@ def main(result):
         result['controlsAfter'] = {path.name: dict(bytes=path.stat().st_size, sha256=digest(path)) for path in consumed}
         assert result['controlsAfter'] == result['controlsBefore']
     finally:
-        try:
-            for process, entry in reversed(owned):
-                if process.poll() is None:
-                    if entry['pid'] == result.get('canary', {}).get('pid'):
-                        protected.remove(entry['pid'])
-                    stop(process, entry)
-        finally:
-            for log in logs:
-                log.close()
-            closed = []
-            for handle, entry in reversed(protected_handles):
-                ok = bool(api.kernel.CloseHandle(handle))
-                closed.append(dict(pid=entry['pid'], birth=entry['birth'], closed=ok))
-            result['protectedIdentityPinsClosed'] = closed
-            assert all(row['closed'] for row in closed)
+        for process, entry in reversed(owned):
+            if process.poll() is None:
+                if entry['pid'] == result.get('canary', {}).get('pid'):
+                    protected.remove(entry['pid'])
+                stop(process, entry)
+        for log in logs:
+            log.close()
 
 
 if __name__ == '__main__':

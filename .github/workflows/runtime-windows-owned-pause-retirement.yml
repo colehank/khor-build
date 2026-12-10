@@ -1,8 +1,8 @@
 name: Inspect owned native pause retirement boundaries
-run-name: owned pause retirement f87727de5fee4bc1bfad05e4a43ebec8
+run-name: owned pause retirement c51607eaf5804e06a38ef05f17f66657
 on:
   push:
-    branches: [verify/runtime-windows-pause-retirement-v4-20261210]
+    branches: [verify/runtime-windows-pause-retirement-v5-20261210]
 permissions:
   contents: read
 jobs:
