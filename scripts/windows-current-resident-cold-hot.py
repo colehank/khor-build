@@ -53,7 +53,7 @@ def source_inventory():
         data = path.read_bytes()
         assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == oid
         result[name] = dict(mode=mode, blob=oid, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
-    assert len(result) == 3581
+    assert len(result) == 3585
     assert not subprocess.check_output(['git','-C',str(SOURCE),'status','--porcelain'])
     return result
 
@@ -76,8 +76,8 @@ def prepare():
     os.environ.update(UPGRADE_PRIVATE=str(PRIVATE), REPORT_DIR=str(REPORT), SOURCE_PACKAGE=str(CONTROL))
     packet = Path(os.environ['RUNNER_TEMP']) / 'current-resident-frozen-source'
     info = json.loads((packet / 'source.json').read_text())
-    assert info['base_commit'] == CONFIG['source'] == '549a13b6b8452d6b359384b0d7c8f1933efc3150'
-    assert info['tree'] == CONFIG['tree'] == '6c9b4c02902130447d45a242c6418853732e5312'
+    assert info['base_commit'] == CONFIG['source'] == 'de4e546ad8f0d5f5b7f5813549a8c0bebdaac448'
+    assert info['tree'] == CONFIG['tree'] == '82735874cd2ebea8e20cbb6431bc02d8129b4f2c'
     assert info['snapshot_commit'] == CONFIG['producerSnapshot'] and not info['dirty']
     assert info['build_commit'] == CONFIG['packageBuildSource'] and re.fullmatch('[0-9a-f]{40}', info['build_commit'])
     assert CONFIG['observeResidentRoles'] is True
