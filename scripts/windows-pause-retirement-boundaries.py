@@ -211,7 +211,9 @@ def main(result):
             if action == 'resume-live-child':
                 def advanced():
                     value = ready_json(root / 'heartbeat.json')
-                    return value if value and value['sequence'] > frozen['sequence'] else None
+                    return value if (value and value['sequence'] > frozen['sequence']
+                        and len(value['counters']) == len(frozen['counters']) == 8
+                        and all(a > b for a, b in zip(value['counters'], frozen['counters']))) else None
                 after = wait_for(advanced, 'same target resumed')
                 assert all(a > b for a, b in zip(after['counters'], frozen['counters']))
                 api.same(entry)
