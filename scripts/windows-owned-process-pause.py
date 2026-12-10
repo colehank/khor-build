@@ -40,6 +40,8 @@ class OwnedPause:
         self.released = False
         self._same_owner()
         k = self.api.kernel
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.WaitForSingleObject.restype = wintypes.DWORD
         k.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.OpenThread.restype = wintypes.HANDLE
         k.GetProcessIdOfThread.argtypes = [wintypes.HANDLE]
@@ -107,7 +109,7 @@ class OwnedPause:
     def pause(self):
         assert self.process is None and not self.held and not self.released
         self._same_owner()
-        self.process = self.api.kernel.OpenProcess(0x1000, False, self.target['pid'])
+        self.process = self.api.kernel.OpenProcess(0x101000, False, self.target['pid'])
         assert self.process and self._live()
         began = time.monotonic()
         stable = 0
@@ -166,6 +168,21 @@ class OwnedPause:
             return
         errors = []
         k = self.api.kernel
+        retirement_confirmed = False
+
+        def confirm_retirement():
+            nonlocal retirement_confirmed
+            assert not self._live()
+            if not retirement_confirmed:
+                began = time.monotonic()
+                result = k.WaitForSingleObject(self.process, 2000)
+                self.events.append(dict(event='owned_terminated_process_waited',
+                    pid=self.target['pid'], birth=self.target['birth'], waitResult=int(result),
+                    elapsedSeconds=time.monotonic() - began, waitLimitMilliseconds=2000))
+                assert result == 0, 'The exact owned process has not completed termination'
+                assert not self._live()
+                retirement_confirmed = True
+
         try:
             for handle, row in reversed(list(self.held.values())):
                 stage = "verify_thread_owner"
@@ -178,12 +195,16 @@ class OwnedPause:
                         stage = "resume_original_thread"
                         previous = k.ResumeThread(handle)
                         if previous == 0xffffffff and not self._live():
+                            stage = 'wait_for_terminated_process'
+                            confirm_retirement()
                             self.events.append(dict(event='owned_thread_exited_before_resume', **row))
                         else:
                             assert previous == row['previousSuspendCount'] + 1
                             self.events.append(dict(event='owned_thread_resumed',
                                 resumePreviousCount=int(previous), **row))
                     else:
+                        stage = 'wait_for_terminated_process'
+                        confirm_retirement()
                         stage = "query_terminated_thread_exit"
                         code = wintypes.DWORD()
                         assert k.GetExitCodeThread(handle, ctypes.byref(code)) and code.value != 259
