@@ -14,11 +14,12 @@ import subprocess
 import sys
 import time
 import traceback
+import types
 import urllib.request
 import uuid
 
 CONTROL = Path(__file__).resolve().parent
-PREFIX = 'runtime-windows-current-resident-legacy-first-upgrade'
+PREFIX = 'runtime-windows-current-resident-legacy-rm-diagnostic'
 PRIVATE = Path(os.environ['RUNNER_TEMP']) / (PREFIX + '-private')
 REPORT = Path(os.environ['RUNNER_TEMP']) / (PREFIX + '-evidence')
 spec = importlib.util.spec_from_file_location('original_current_msi_source_fixture',
@@ -180,6 +181,7 @@ def native_case():
     installed = None
     checker = None
     result = dict(exit=1, source=cold.CONFIG['source'], tree=cold.CONFIG['tree'],
+        restartManagerDiagnosticOnly=True, notAnUnmodifiedInstallerAcceptance=True,
         initialTestServeLaunchCount=0, legacyFirstSuccessfulUpgradeQualified=False,
         firstUpgradeThirtySecondFailureRollbackQualified=False,
         formalSignedCandidateQualified=False, actualInstalledFileOpenBusyQualified=False,
@@ -217,7 +219,24 @@ def native_case():
             began = time.monotonic()
             sys.setprofile(observed)
             try:
-                value = checker.invoke_msi(action, package_path, destination)
+                if label == 'first-real-native-upgrade':
+                    original_module = checker.subprocess
+                    called = []
+                    def diagnostic_run(command, **kwargs):
+                        assert isinstance(command, str) and kwargs == dict(timeout=600)
+                        assert 'MSIRESTARTMANAGERCONTROL' not in command
+                        assert str(package_path) in command and action == '/i'
+                        altered = command + ' MSIRESTARTMANAGERCONTROL=Disable'
+                        called.append(altered)
+                        return subprocess.run(altered, **kwargs)
+                    checker.subprocess = types.SimpleNamespace(run=diagnostic_run)
+                    try:
+                        value = checker.invoke_msi(action, package_path, destination)
+                    finally:
+                        checker.subprocess = original_module
+                    assert len(called) == 1
+                else:
+                    value = checker.invoke_msi(action, package_path, destination)
             finally:
                 sys.setprofile(None)
             assert len(captures) == 1
@@ -231,6 +250,9 @@ def native_case():
             with target.open('xb') as output, log.open('rb') as source:
                 shutil.copyfileobj(source, output, 1024 * 1024)
             row['rawMsiLog'] = dict(name=target.name, bytes=target.stat().st_size, sha256=cold.digest(target))
+            if label == 'first-real-native-upgrade':
+                row.update(diagnosticOnlyMsiProperty=dict(MSIRESTARTMANAGERCONTROL='Disable'),
+                    onlyOneMsiArgumentAdded=True, noAcceptanceQualification=True)
             result['transactions'].append(row)
             write(REPORT / (label + '.transaction.json'), row)
             assert value.returncode in [0, 3010], 'Real MSI transaction failed'
@@ -291,6 +313,25 @@ def native_case():
             pair=pair, producer=producer, pendingAsk=ask, initialTestServeLaunchCount=1)
         installed = candidate
         transaction('/i', candidate, 'first-real-native-upgrade', folder)
+        witness = dict(legacy=legacy_observation(fixture, legacy_entry, legacy_owner, old_node),
+            diagnosticOnlyMsiProperty=dict(MSIRESTARTMANAGERCONTROL='Disable'),
+            actualInstalledFiles={p.name: dict(bytes=p.stat().st_size, sha256=cold.digest(p))
+                for p in folder.iterdir() if p.name in ['khor.exe','khor-server.exe','khor-session-host.exe']},
+            originalDurableWork=[])
+        for original in pair['terminalHost'] + pair['dialogHost'] + [producer]:
+            actual = fixture.identity(original['pid'], physical=False)
+            witness['originalDurableWork'].append(dict(original=original, actual=actual,
+                aliveWithSameBirth=actual is not None and actual['birth'] == original['birth']))
+        try:
+            with fixture.client.attach(pair['terminal']) as view:
+                fixture.echo(fixture.client, view, 'RestartManagerDiagnosticExistingWebOnly')
+                witness['existingWebPtyTick'] = fixture.tick(fixture.client, view, tick)
+            witness['existingWebPtyQueryPassed'] = True
+        except BaseException as error:
+            witness['existingWebPtyQueryPassed'] = False
+            witness['existingWebPtyQueryErrorType'] = type(error).__name__
+        result['diagnosticAfterNativeTransactionBeforePhysicalSourceAssertion'] = witness
+        write(REPORT / 'restart-manager-diagnostic-witness.json', witness)
         installed_source(cold.CONFIG['packageBuildSource'], True, 'first-upgraded-current')
         result['legacyImmediatelyAfterInstall'] = legacy_observation(fixture, legacy_entry, legacy_owner, old_node)
         fixture.record('legacy_first_after_install_processes', **result['legacyImmediatelyAfterInstall'])
@@ -338,7 +379,7 @@ def native_case():
         assert legacy_entry.poll() == 0, 'The original legacy foreground keeper did not finish cleanly'
         assert all(current_roles), 'New sessions did not use the current dedicated session-host roles'
         assert result['initialTestServeLaunchCount'] == 1
-        result.update(exit=0, legacyFirstSuccessfulUpgradeQualified=True,
+        result.update(exit=0, diagnosticOriginalAssertionsReached=True, legacyFirstSuccessfulUpgradeQualified=False,
             actualDedicatedNodeAndCurrentPrivateKeeperObserved=True,
             originalLegacyKeeperGracefullyRetired=True)
     finally:
