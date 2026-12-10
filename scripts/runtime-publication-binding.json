@@ -1,5 +1,5 @@
 {
-  "nonce": "3f0381c32ba947dcb97900dec5b737f7",
+  "nonce": "b2d99fc3105542869b4843856362a68b",
   "repository": "colehank/khor-build",
   "cases": {
     "baseline": {
@@ -36,5 +36,13 @@
   "perBuildSeconds": 1200,
   "perLibrarySeconds": 300,
   "onlyLibraryCounterfactualAndContractsNotShippingResourceOrWholeGoalQualification": true,
-  "wholeGoalComplete": false
+  "wholeGoalComplete": false,
+  "perAgentInstallSeconds": 1800,
+  "perAgentBuildSeconds": 1800,
+  "requiresActualSameSourceCompiledAgentOnUnix": true,
+  "perLibraryBudgetCoversAllExactCaseInvocations": true,
+  "allOriginalInventoryIncludingIgnoredRequired": true,
+  "originalAcceptedRun": 48643490320,
+  "originalAcceptedRunUntouched": true,
+  "noShippingNodeOrFrontendBuildPerformed": true
 }
