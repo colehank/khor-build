@@ -1,33 +1,53 @@
 {
   "schema": 1,
-  "source": "549a13b6b8452d6b359384b0d7c8f1933efc3150",
-  "tree": "6c9b4c02902130447d45a242c6418853732e5312",
-  "trackedFiles": 3581,
-  "producerRun": 48367067951,
-  "producerBuilder": "6eac0e02a8dcf3e6567a50127b39ba86aa7bba22",
-  "producerSnapshot": "99561a655372374a287ad4fe0382a21958d54950",
-  "packageBuildSource": "b103c59a1e16ddd560bc34f08de53cd7e9d086ab",
+  "source": "de4e546ad8f0d5f5b7f5813549a8c0bebdaac448",
+  "tree": "82735874cd2ebea8e20cbb6431bc02d8129b4f2c",
+  "trackedFiles": 3585,
+  "producerRun": 48532180750,
+  "producerBuilder": "6ca66a164e75ec766e9ec59d39abb9e5ff2cf80d",
+  "producerSnapshot": "0d117e0b07716ec65e50e041cf4aa3e9781c7176",
+  "packageBuildSource": "9b1dbc36a211d5dd1a4680a389f1a0d5325fcbe2",
   "artifact": {
-    "id": 16338873166,
+    "id": 16425204609,
     "name": "windows-package-installed-test-package",
-    "bytes": 366025823,
-    "sha256": "195a5604996293255941be7a43f95f7df88f430f1d572b0ece630026e97e5828"
+    "bytes": 366086906,
+    "sha256": "204594aa4013b26a5f0d70ddaec86622ab4472379ee147c62e11bb540c45d19c"
   },
   "members": [
     {
       "name": "desktop-product/khor-windows-x86_64.msi",
-      "bytes": 362057728,
-      "sha256": "162d175a189880f5cedb338d0c4cad6968c0270b4e988cc5ac23fbdb74444292"
+      "bytes": 362094592,
+      "sha256": "1a88652119ca366e5ad9182838c26182ff792695d356b6022c38b0ff1756b560"
     },
     {
       "name": "desktop-product/receipt.json",
-      "bytes": 1099,
-      "sha256": "d133a37b2a72cbec35f7815208eb9fbbfb2a8ccebaa16be47cde70f22c769aca"
+      "bytes": 1695,
+      "sha256": "49407b2ddf207f35c26572f3548546e0fdeffc2eeab40bac82fd19d8727747d7"
     },
     {
       "name": "target/x86_64-pc-windows-msvc/release/acp-stub.exe",
       "bytes": 3966464,
-      "sha256": "5f8c03ad496acd741e70e8a17f730908a9ccb0f0084356a64dfe764ead1dc9f4"
+      "sha256": "06b8b20a0f870ffb6d7fde1131a13cb76cca9c0ab59b14a2575c9554372cc805"
+    },
+    {
+      "name": "desktop-product/windows-wix/LICENSE-MIT",
+      "bytes": 1090,
+      "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d"
+    },
+    {
+      "name": "desktop-product/windows-wix/main.wxs",
+      "bytes": 20382,
+      "sha256": "bbf6508683dd38620b5a17284e2eb8c6089ffeaf6af8fc65b11b334389ea68fd"
+    },
+    {
+      "name": "desktop-product/windows-wix/msi-tables.json",
+      "bytes": 950,
+      "sha256": "eef69ee79d6ef3bf625c85700214375b2ac6065b3019243c8722241c99233678"
+    },
+    {
+      "name": "desktop-product/windows-wix/provenance.json",
+      "bytes": 511,
+      "sha256": "2c2d2a9cbf8a987bc722b4be69d3a9f936450a9ef5d76c8356470f67117448b7"
     }
   ],
   "baselineTag": "v0.2.0-rc.35",
@@ -82,17 +102,17 @@
   "controlledNativeRestartDeclared": true,
   "automaticNativeHandoverQualified": false,
   "oldCliSHA256": "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-  "currentCliSHA256": "ca4dc62e436f37a8ebd4144ffeb73acc8e398485c7028dfb380c0d482de2bad7",
-  "currentServerSHA256": "c57080ae4730d3d04cd04ee0f72ebd376ca2a26cac06599edd5d3dff36cfdac1",
-  "currentHostSHA256": "f2e013dd4a55da0946bccedab67c935b5fb65d4cd884dd1e21bc62e05b88def0",
+  "currentCliSHA256": "47b9ab6d31fc2ed29b7391ca8907e14ccfbe6cfe54e3e58855c7f82541b7995b",
+  "currentServerSHA256": "bf09eade85aa522cd7a223f012e2349054635cf918ae331f7ec248bdff18eccb",
+  "currentHostSHA256": "b810fa7a27c5803b86bb06249591f01f024ada71b13d02fcf3f20b91d57356dd",
   "permittedResidentSHA256": [
     "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-    "ca4dc62e436f37a8ebd4144ffeb73acc8e398485c7028dfb380c0d482de2bad7",
-    "c57080ae4730d3d04cd04ee0f72ebd376ca2a26cac06599edd5d3dff36cfdac1"
+    "47b9ab6d31fc2ed29b7391ca8907e14ccfbe6cfe54e3e58855c7f82541b7995b",
+    "bf09eade85aa522cd7a223f012e2349054635cf918ae331f7ec248bdff18eccb"
   ],
   "permittedHostSHA256": [
     "d9c131c78c3da8522a14197ff2cce4a46b9c68f0989fcf56993e1e2535e8c504",
-    "f2e013dd4a55da0946bccedab67c935b5fb65d4cd884dd1e21bc62e05b88def0"
+    "b810fa7a27c5803b86bb06249591f01f024ada71b13d02fcf3f20b91d57356dd"
   ],
   "observeResidentRoles": true
 }
