@@ -75,6 +75,8 @@ int main(void) {
     close(kvm);
     printf("{\"kvmApiVersion\":%d,\"guestBytes\":%zu,\"outputByte\":75,"
            "\"guestOutputObserved\":true,\"guestHaltObserved\":true,"
-           "\"privateVmAndVcpuClosed\":true}\n", api, bytes);
+           "\"privateVmAndVcpuClosed\":true,\"pid\":%ld,\"uid\":%ld,"
+           "\"effectiveUid\":%ld,\"gid\":%ld}\n", api, bytes,
+           (long)getpid(), (long)getuid(), (long)geteuid(), (long)getgid());
     return 0;
 }

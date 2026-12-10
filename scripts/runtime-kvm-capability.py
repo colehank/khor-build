@@ -72,11 +72,16 @@ try:
     if not (os.access(device, os.R_OK) and os.access(device, os.W_OK)):
         group = grp.getgrgid(device.stat().st_gid).gr_name
         user = pwd.getpwuid(os.getuid()).pw_name
-        command = ['sudo', '-n', '-u', user, '-g', group, '--', 'env',
+        code, _ = step('sudo-root-policy', ['sudo', '-n', '--', 'true'], 10)
+        assert code == 0
+        helper = '/usr/sbin/runuser'
+        assert Path(helper).is_file()
+        command = ['sudo', '-n', '--', helper, '-u', user, '-g', group, '--', 'env',
             'HOME=' + env['HOME'], 'XDG_RUNTIME_DIR=' + env['XDG_RUNTIME_DIR'], 'TMPDIR=' + env['TMPDIR'], str(program)]
     code, log = step('guest', command, 10)
     assert code == 0
     guest = json.loads(log)
+    assert guest['uid'] == guest['effectiveUid'] == os.getuid()
     assert guest['kvmApiVersion'] == 12 and guest['guestBytes'] == 2 * 2**20
     assert guest['guestOutputObserved'] and guest['guestHaltObserved'] and guest['privateVmAndVcpuClosed']
     assert digest(program) == json.loads((root / 'probe-image.json').read_text())['sha256']

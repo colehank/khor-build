@@ -1,8 +1,8 @@
 name: Runtime hosted KVM capability
-run-name: runtime hosted KVM capability de363e210b0c43718d6c8c0746241540
+run-name: runtime hosted KVM capability e1042f9f2d334557be97b92e73d0c758
 on:
   push:
-    branches: [verify/runtime-kvm-capability-20261211]
+    branches: [verify/runtime-kvm-capability-v2-20261211]
     paths: [.github/workflows/runtime-kvm-capability.yml]
 permissions:
   contents: read
@@ -18,11 +18,11 @@ jobs:
       - name: Execute a private two MiB KVM guest
         shell: bash
         run: |
-          python3 control/scripts/runtime-kvm-capability.py "$RUNNER_TEMP/kvm-capability" "$GITHUB_SHA" "$GITHUB_RUN_ID" "de363e210b0c43718d6c8c0746241540" "${ImageVersion:-unknown}"
+          python3 control/scripts/runtime-kvm-capability.py "$RUNNER_TEMP/kvm-capability" "$GITHUB_SHA" "$GITHUB_RUN_ID" "e1042f9f2d334557be97b92e73d0c758" "${ImageVersion:-unknown}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: runtime-hosted-kvm-capability-de363e210b0c43718d6c8c0746241540
+          name: runtime-hosted-kvm-capability-e1042f9f2d334557be97b92e73d0c758
           path: |
             ${{ runner.temp }}/kvm-capability/*.json
             ${{ runner.temp }}/kvm-capability/*.log
