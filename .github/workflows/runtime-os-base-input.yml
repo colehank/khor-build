@@ -1,8 +1,8 @@
 name: Runtime sealed OS base input
-run-name: runtime OS base input f680a0c0c1bf4221be20cf2fec354691
+run-name: runtime OS base input c0fce5f774e740d989a0023dbf761868
 on:
   push:
-    branches: [verify/runtime-os-base-input-20261211]
+    branches: [verify/runtime-os-base-input-20261211-v2]
     paths:
       - .github/workflows/runtime-os-base-input.yml
       - .github/actions/runtime-os-base-input/**
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      RUNTIME_INPUT_NONCE: f680a0c0c1bf4221be20cf2fec354691
+      RUNTIME_INPUT_NONCE: c0fce5f774e740d989a0023dbf761868
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -26,8 +26,8 @@ jobs:
           RUNTIME_INPUT_PHASE: prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: runtime-os-base-ticket-f680a0c0c1bf4221be20cf2fec354691
-          path: ${{ runner.temp }}/runtime-os-base-input-f680a0c0c1bf4221be20cf2fec354691/ticket
+          name: runtime-os-base-ticket-c0fce5f774e740d989a0023dbf761868
+          path: ${{ runner.temp }}/runtime-os-base-input-c0fce5f774e740d989a0023dbf761868/ticket
           retention-days: 1
           if-no-files-found: error
       - name: Wait for and verify the exact Turing OS base archive before finalizing
@@ -37,8 +37,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: runtime-os-base-input-f680a0c0c1bf4221be20cf2fec354691
-          path: ${{ runner.temp }}/runtime-os-base-input-f680a0c0c1bf4221be20cf2fec354691/downloaded
+          name: runtime-os-base-input-c0fce5f774e740d989a0023dbf761868
+          path: ${{ runner.temp }}/runtime-os-base-input-c0fce5f774e740d989a0023dbf761868/downloaded
       - name: Check the base image downloaded through the official artifact action
         env:
           RUNTIME_INPUT_PHASE: verify
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: runtime-os-base-input-receipts-f680a0c0c1bf4221be20cf2fec354691
-          path: ${{ runner.temp }}/runtime-os-base-input-f680a0c0c1bf4221be20cf2fec354691/reports
+          name: runtime-os-base-input-receipts-c0fce5f774e740d989a0023dbf761868
+          path: ${{ runner.temp }}/runtime-os-base-input-c0fce5f774e740d989a0023dbf761868/reports
           retention-days: 3
           if-no-files-found: warn
