@@ -1,11 +1,12 @@
 name: Native runtime idle retirement
-run-name: native runtime idle 30c31854526f449e951f5509f619770d
+run-name: native runtime idle a96398a12bb0489aafeafba5d4ff70bf
 on:
   push:
-    branches: [verify/runtime-native-idle-fixed-20261211]
+    branches: [verify/runtime-native-idle-fixed-replay-20261211]
     paths: [.github/workflows/runtime-native-idle.yml]
 permissions:
   contents: read
+  actions: read
 jobs:
   native:
     name: Native runtime (${{ matrix.source.lane }})
@@ -18,9 +19,9 @@ jobs:
           - lane: candidate
             snapshot: dc72619064aeb45bbd9b017d4d105da946a2a287
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 15
     env:
-      NATIVE_IDLE_REQUEST_ID: 30c31854526f449e951f5509f619770d
+      NATIVE_IDLE_REQUEST_ID: a96398a12bb0489aafeafba5d4ff70bf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,28 +32,14 @@ jobs:
           ref: ${{ matrix.source.snapshot }}
           path: snapshot
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: 22.19.0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: 1.3.14
-      - uses: dtolnay/rust-toolchain@1.95.0
-        with:
-          components: rustfmt
-      - name: Build and test the actual native runtime
+      - name: Replay the exact original native programs with corrected stderr validation
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 control/scripts/runtime-native-idle.py "${{ matrix.source.lane }}" "$GITHUB_WORKSPACE/snapshot" "$RUNNER_TEMP/native-idle-${{ matrix.source.lane }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: native-idle-30c31854526f449e951f5509f619770d-${{ matrix.source.lane }}-reports
+          name: native-idle-a96398a12bb0489aafeafba5d4ff70bf-${{ matrix.source.lane }}-reports
           path: ${{ runner.temp }}/native-idle-${{ matrix.source.lane }}/reports
-          if-no-files-found: warn
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: native-idle-30c31854526f449e951f5509f619770d-${{ matrix.source.lane }}-images
-          path: ${{ runner.temp }}/native-idle-${{ matrix.source.lane }}/actual-test-images.zip
           if-no-files-found: warn
           retention-days: 7

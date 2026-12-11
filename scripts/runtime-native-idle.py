@@ -144,59 +144,44 @@ def step(label, command, seconds, cwd=source):
 
 
 
-images = {}
+
+images={}
 try:
-    assert sys.platform.startswith('linux')
-    assert os.environ['GITHUB_REPOSITORY'] == binding['repository'] == 'colehank/khor-build'
-    assert os.environ['NATIVE_IDLE_REQUEST_ID'] == binding['nonce']
-    before = source_view('before')
-    save('binding.json', dict(lane=lane, nonce=binding['nonce'], builder=os.environ['GITHUB_SHA'],
-        run=os.environ['GITHUB_RUN_ID'], case=case, regressionName=binding['regressionName'],
-        workerSHA256=digest(Path(__file__)), defaultThreadStacksAndWorkerCount=True,
-        actualNativeCommandEngineRuntimeNotStandaloneTokioLeaf=True, wholeGoalComplete=False))
-    for tool, expected in [('node','v22.19.0'),('bun','1.3.14')]:
-        receipt, log = step(tool + '-version',[tool,'--version'],30)
-        assert receipt['exit'] == 0 and log.strip() == expected
-    receipt, _ = step('regression-rustfmt',['rustfmt','--edition','2024','--check',
-        'crates/commands/src/native_runtime_idle_tests.rs'],60)
-    assert receipt['exit'] == 0
-    receipt, _ = step('agent-install',['npm','ci','--no-audit','--no-fund'],
-        binding['perAgentInstallSeconds'],cwd=source/'apps/agent')
-    assert receipt['exit'] == 0
-    agent = bins / 'khor_agent'
-    receipt, _ = step('agent-build',['node',str(source/'apps/agent/build.mjs'),
-        'x86_64-unknown-linux-gnu',str(agent)],binding['perAgentBuildSeconds'])
-    assert receipt['exit'] == 0 and agent.is_file() and not agent.is_symlink()
-    agent.chmod(0o500)
-    images['khor_agent'] = dict(bytes=agent.stat().st_size,sha256=digest(agent),
-        kind='actual_same_source_compiled_agent_fixture',node='22.19.0',bun='1.3.14')
-    env['KHOR_TEST_AGENT_BIN'] = str(agent)
-    save('actual-agent-fixture.json',images['khor_agent'])
-    assert source_view('after-agent') == before
-    receipt, log = step('build',['cargo','test','--locked','-j1','--release','-p','khor-commands',
-        '--lib','--no-run','--message-format=json'],binding['perBuildSeconds'])
-    assert receipt['exit'] == 0
-    compiler = [json.loads(line) for line in log.splitlines()]
-    assert compiler[-1] == dict(reason='build-finished',success=True)
-    artifacts = [row for row in compiler if row.get('reason') == 'compiler-artifact'
-        and row['target']['name'] == 'khor_commands' and row.get('executable') and row['profile']['test']]
-    assert len(artifacts) == 1
-    artifact = artifacts[0]
-    assert artifact['profile']['opt_level'] == '3' and not artifact['profile']['debug_assertions'] and not artifact['features']
-    assert artifact['manifest_path'] == str(source/'crates/commands/Cargo.toml')
-    binary = bins/'native_commands_tests'
-    original = Path(artifact['executable'])
-    original.relative_to(private/'target')
-    shutil.copy2(original,binary); binary.chmod(0o500)
-    images['native_commands_tests'] = dict(artifact=artifact,bytes=binary.stat().st_size,sha256=digest(binary))
-    save('actual-test-images.json',images)
-    with zipfile.ZipFile(output/'actual-test-images.zip','x',compression=zipfile.ZIP_DEFLATED)as archive:
+    assert sys.platform.startswith('linux') and os.environ['GITHUB_REPOSITORY']=='colehank/khor-build'
+    assert os.environ['NATIVE_IDLE_REQUEST_ID']==binding['nonce']
+    before=source_view('before')
+    originals={}
+    for kind in ['reports','images']:
+        item=case['original_'+kind+'_artifact']
+        metadata=json.loads(subprocess.check_output(['gh','api','repos/colehank/khor-build/actions/artifacts/'+str(item['id'])],text=True,timeout=45))
+        assert metadata['workflow_run']['id']==binding['originalCompilationRun']and metadata['workflow_run']['head_sha']==binding['originalCompilationBuilder']and not metadata['expired']
+        assert metadata['digest']==item['digest']and metadata['size_in_bytes']==item['size_in_bytes']
+        archive=output/('original-'+kind+'.zip')
+        with archive.open('xb')as stream:subprocess.run(['gh','api','repos/colehank/khor-build/actions/artifacts/'+str(item['id'])+'/zip'],stdout=stream,check=True,timeout=180)
+        assert digest(archive)==item['digest'].split(':',1)[1]and archive.stat().st_size==item['size_in_bytes']
+        originals[kind]=archive
+    import io
+    with zipfile.ZipFile(originals['reports'])as archive:
+        compiled=json.loads(archive.read('actual-test-images.json'));original_source=json.loads(archive.read('source-before.json'));original_after_agent=json.loads(archive.read('source-after-agent.json'));build=json.loads(archive.read('build-receipt.json'))
+        assert original_source==original_after_agent and original_source['files']==before['files']and original_source['source']==case['base_commit']and original_source['tree']==case['tree']
+        assert build['exit']==0 and build['timeoutSeconds']==3600 and build['elapsedSeconds']<=3600 and build['command']==['cargo','test','--locked','-j1','--release','-p','khor-commands','--lib','--no-run','--message-format=json']
+        save('original-compilation-source.json',original_source);save('original-build-receipt.json',build)
+    with zipfile.ZipFile(originals['images'])as outer:
+        assert outer.namelist()==['actual-test-images.zip'];image_body=outer.read('actual-test-images.zip')
+    (output/'actual-test-images.zip').open('xb').write(image_body)
+    with zipfile.ZipFile(io.BytesIO(image_body))as archive:
+        images=json.loads(archive.read('images-manifest.json'));assert images==compiled and set(images)=={'native_commands_tests','khor_agent'}
         for name,pin in images.items():
-            assert digest(bins/name) == pin['sha256']
-            archive.write(bins/name,name)
-        archive.writestr('images-manifest.json',json.dumps(images,indent=2))
-    save('images-archived-before-tests.json',dict(bytes=(output/'actual-test-images.zip').stat().st_size,
-        sha256=digest(output/'actual-test-images.zip'),availableOnLaterFailure=True))
+            binary=bins/name
+            with archive.open(name)as src,binary.open('xb')as dst:shutil.copyfileobj(src,dst)
+            binary.chmod(0o500);assert binary.stat().st_size==pin['bytes']and digest(binary)==pin['sha256']
+        artifact=images['native_commands_tests']['artifact'];assert artifact['profile']['opt_level']=='3'and artifact['profile']['test']and not artifact['profile']['debug_assertions']and artifact['features']==[]
+    del image_body
+    env['KHOR_TEST_AGENT_BIN']=str(bins/'khor_agent')
+    save('actual-test-images.json',images)
+    save('binding.json',dict(lane=lane,nonce=binding['nonce'],builder=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],case=case,workerSHA256=digest(Path(__file__)),originalCompilationRun=binding['originalCompilationRun'],noProductOrFixtureRebuildPerformed=True,onlyExpectedPanicReadFromActualChildStderrFixed=True,wholeGoalComplete=False))
+    assert source_view('after-image-admission')==before
+    binary=bins/'native_commands_tests'
     name = binding['regressionName']
     receipt, inventory = step('inventory',[str(binary),name,'--exact','--list'],60)
     assert receipt['exit'] == 0 and re.findall(r'^([^ ]+): test$',inventory,re.M) == [name]
@@ -209,6 +194,7 @@ try:
     children = re.findall(r'^NATIVE_RUNTIME_IDLE_CHILD_STDOUT=(.*)$',log,re.M)
     assert len(children) == 1
     child = json.loads(children[0])
+    child_stderr = json.loads(re.findall(r'^NATIVE_RUNTIME_IDLE_CHILD_STDERR=(.*)$',log,re.M)[0])
     child_counts = re.findall(r'^test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;',child,re.M)
     assert child_counts[-1] == counts[-1]
     rows = [json.loads(line) for line in re.findall(r'NATIVE_RUNTIME_IDLE_SAMPLE=(\{[^\n]*\})',child,re.M)]
@@ -239,7 +225,7 @@ try:
     assert result['completedJobs'] == 17 and result['activeIoSurvivedIdleLifetime'] and result['allOwnedThreadsExited']
     if expected_failure:
         assert min(late) > max(base)
-        assert "periodic native work retained the burst's idle workers" in child
+        assert "periodic native work retained the burst's idle workers" in child + child_stderr
     else:
         assert min(late) >= min(base) and max(late) <= max(base)
     assert source_view('after') == before

@@ -1,5 +1,5 @@
 {
-  "nonce": "30c31854526f449e951f5509f619770d",
+  "nonce": "a96398a12bb0489aafeafba5d4ff70bf",
   "repository": "colehank/khor-build",
   "cases": {
     "baseline": {
@@ -11,7 +11,47 @@
       "excluded_untracked_count": 0,
       "snapshot_commit": "c16a672f5a6c29a3e8fb153931c31dcbd71dadf4",
       "repository": "colehank/khor-build",
-      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-baseline"
+      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-baseline",
+      "original_reports_artifact": {
+        "id": 16486072922,
+        "node_id": "MDg6QXJ0aWZhY3QxNjQ4NjA3MjkyMg==",
+        "name": "native-idle-30c31854526f449e951f5509f619770d-baseline-reports",
+        "size_in_bytes": 621473,
+        "url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16486072922",
+        "archive_download_url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16486072922/zip",
+        "expired": false,
+        "digest": "sha256:b013e9a89387c73081f19488d5c5029df213242455fc8721d0efe025283ed00d",
+        "created_at": "2026-12-11T04:12:07Z",
+        "updated_at": "2026-12-11T04:12:07Z",
+        "expires_at": "2026-12-18T04:12:06Z",
+        "workflow_run": {
+          "id": 48705841090,
+          "repository_id": 1444757207,
+          "head_repository_id": 1444757207,
+          "head_branch": "verify/runtime-native-idle-fixed-20261211",
+          "head_sha": "d3d58225d249bcda9000689ba768711bdc2598ea"
+        }
+      },
+      "original_images_artifact": {
+        "id": 16485958184,
+        "node_id": "MDg6QXJ0aWZhY3QxNjQ4NTk1ODE4NA==",
+        "name": "native-idle-30c31854526f449e951f5509f619770d-baseline-images",
+        "size_in_bytes": 78885051,
+        "url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16485958184",
+        "archive_download_url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16485958184/zip",
+        "expired": false,
+        "digest": "sha256:fe2ba949a4b8c9414fc5b192385528554ccd7bc472f2f2856cf940c2c207d255",
+        "created_at": "2026-12-11T04:12:11Z",
+        "updated_at": "2026-12-11T04:12:11Z",
+        "expires_at": "2026-12-18T04:12:07Z",
+        "workflow_run": {
+          "id": 48705841090,
+          "repository_id": 1444757207,
+          "head_repository_id": 1444757207,
+          "head_branch": "verify/runtime-native-idle-fixed-20261211",
+          "head_sha": "d3d58225d249bcda9000689ba768711bdc2598ea"
+        }
+      }
     },
     "candidate": {
       "schema": 1,
@@ -22,7 +62,47 @@
       "excluded_untracked_count": 0,
       "snapshot_commit": "dc72619064aeb45bbd9b017d4d105da946a2a287",
       "repository": "colehank/khor-build",
-      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-candidate"
+      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-candidate",
+      "original_reports_artifact": {
+        "id": 16485401520,
+        "node_id": "MDg6QXJ0aWZhY3QxNjQ4NTQwMTUyMA==",
+        "name": "native-idle-30c31854526f449e951f5509f619770d-candidate-reports",
+        "size_in_bytes": 895287,
+        "url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16485401520",
+        "archive_download_url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16485401520/zip",
+        "expired": false,
+        "digest": "sha256:03eca13575fe7710f0d3657392208c4aba0d03b4adab1d0bcae4926668c38129",
+        "created_at": "2026-12-11T04:00:12Z",
+        "updated_at": "2026-12-11T04:00:12Z",
+        "expires_at": "2026-12-18T04:00:11Z",
+        "workflow_run": {
+          "id": 48705841090,
+          "repository_id": 1444757207,
+          "head_repository_id": 1444757207,
+          "head_branch": "verify/runtime-native-idle-fixed-20261211",
+          "head_sha": "d3d58225d249bcda9000689ba768711bdc2598ea"
+        }
+      },
+      "original_images_artifact": {
+        "id": 16485042037,
+        "node_id": "MDg6QXJ0aWZhY3QxNjQ4NTA0MjAzNw==",
+        "name": "native-idle-30c31854526f449e951f5509f619770d-candidate-images",
+        "size_in_bytes": 78882780,
+        "url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16485042037",
+        "archive_download_url": "https://api.github.com/repos/colehank/khor-build/actions/artifacts/16485042037/zip",
+        "expired": false,
+        "digest": "sha256:2ab50917f17498eaa9c6c0bdff0eff5aeb834199a957893bb6599340a018ec22",
+        "created_at": "2026-12-11T04:00:14Z",
+        "updated_at": "2026-12-11T04:00:14Z",
+        "expires_at": "2026-12-18T04:00:12Z",
+        "workflow_run": {
+          "id": 48705841090,
+          "repository_id": 1444757207,
+          "head_repository_id": 1444757207,
+          "head_branch": "verify/runtime-native-idle-fixed-20261211",
+          "head_sha": "d3d58225d249bcda9000689ba768711bdc2598ea"
+        }
+      }
     }
   },
   "perBuildSeconds": 3600,
@@ -30,5 +110,7 @@
   "perAgentInstallSeconds": 600,
   "perAgentBuildSeconds": 600,
   "physicalSourceFiles": 3586,
-  "regressionName": "native_runtime_idle_tests::periodic_native_work_retires_idle_peak_without_cancelling_active_io"
+  "regressionName": "native_runtime_idle_tests::periodic_native_work_retires_idle_peak_without_cancelling_active_io",
+  "originalCompilationRun": 48705841090,
+  "originalCompilationBuilder": "d3d58225d249bcda9000689ba768711bdc2598ea"
 }
