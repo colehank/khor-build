@@ -1,5 +1,5 @@
 {
-  "nonce": "f77920ac9c90498b910fd1c1116c3835",
+  "nonce": "4821314ab4f44b56b6ed819fbce01866",
   "lanes": {
     "baseline": {
       "remotePath": "/nfs/t1/userhome/zzl-zgh/khor-runtime-architecture-archive/20261203/native-idle-baa66120b-v2.5f4e8c9ae9564b7faa29c9d6d630e0f8/16480601903",
@@ -67,7 +67,7 @@
     }
   },
   "inputSHA256": {
-    "worker.py": "0825c02e2f36399742cc1529b779a6f4bcda766e141f7bffb178cb3d74469bfd",
+    "worker.py": "d185ab5cca1f9c07d944d1a3ead9de1f67e67aea4fb3a7631c9f6b47aeac9194",
     "guard.py": "9f6db99441035003e0242f9c789bf21501dfda90621047250e8812645cb41dfe"
   },
   "reportingOnlyDirectOriginalChildBranch": true,
@@ -77,5 +77,6 @@
   "externalReadOnlyKernelCounter": true,
   "wholeGoalComplete": false,
   "minimumMemoryAvailableBytes": 1073741824,
-  "dedicatedOfficialRunnerAdmissionOnlyNoProductResourceQualification": true
+  "dedicatedOfficialRunnerAdmissionOnlyNoProductResourceQualification": true,
+  "externalShutdownReadRaceFixOnly": true
 }

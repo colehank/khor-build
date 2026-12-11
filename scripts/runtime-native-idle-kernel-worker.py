@@ -88,8 +88,17 @@ try:
        observed_live=True
        try:row=snapshot(child.pid,birth)
        except (FileNotFoundError,ProcessLookupError):row=recent[-1];observed_live=False
+       selection='live_at_marker_read'
+       if native['phase']=='shutdown':
+        # Reading the final line can race with libtest joining its own thread.
+        # Identify the startup pair before the burst and select the most recent
+        # raw sample that still contains both, regardless of its worker count.
+        startup={(t['tid'],t['birth'])for t in markers[0]['kernel']['threads'][:2]}
+        eligible=[r for r in recent if startup.issubset({(t['tid'],t['birth'])for t in r['threads']})]
+        assert eligible,'no actual startup-pair observation'
+        row=eligible[-1];observed_live=False;selection='last_cached_snapshot_retaining_original_startup_pair'
        assert time.monotonic()-row['monotonic']<=.2,'no timely real kernel observation'
-       markers.append(dict(native=native,kernel=row,readMonotonic=time.monotonic(),observedLiveAtRead=observed_live))
+       markers.append(dict(native=native,kernel=row,readMonotonic=time.monotonic(),observedLiveAtRead=observed_live,selection=selection))
    assert not pending,pending[-200:]
    code=child.wait(timeout=5);raw.close();kernel.close();stderr.close();selector.close()
   except BaseException:
@@ -97,6 +106,7 @@ try:
    try:child.wait(timeout=5)
    except subprocess.TimeoutExpired:child.kill();child.wait(timeout=5)
    raise
+  save(lane+'-markers.json',dict(markers=markers,originalStartupPairDefinedBeforeBurst=True))
   assert code==0,code
   assert len(markers)==15
   assert [(m['native']['phase'],m['native']['index'])for m in markers]==[('baseline',i)for i in range(3)]+[('burst_completed',0)]+[('steady',i)for i in range(10)]+[('shutdown',0)]
