@@ -1,0 +1,13 @@
+{
+  "nonce": "6ade25534c3a43c0abb79bd78ef09f3d",
+  "run": 48741118541,
+  "builder": "1ac6e005fb1ac3073d3efa9b608996bdc7c18d4f",
+  "markerBytes": 199,
+  "markerSHA256": "ba6a3fbf1b73b2db74ed0df46b8c8ea16a22ce0fbc8e8f1f1eb237b53adc10e8",
+  "status": 201,
+  "etag": "\"0x8DF575D899B992B\"",
+  "contentMd5": "i6q3visVnDCpUOgn6xhqLA==",
+  "elapsedSeconds": 1.3137801010161638,
+  "senderReceiptSHA256": "5ac959c6e771977128360c2fbc5500f9cdf672e23b74c9986e5a838351bb7971",
+  "senderProgramSHA256": "75e6f7e9ded43623675013040c59e814becf0743f5680c5a6c51d23645680d90"
+}
