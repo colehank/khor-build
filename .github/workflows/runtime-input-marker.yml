@@ -1,8 +1,8 @@
 name: Runtime input transport marker
-run-name: runtime input marker 7768c371d1f24ce9b46ce584ada1f732
+run-name: runtime input marker 6ade25534c3a43c0abb79bd78ef09f3d
 on:
   push:
-    branches: [verify/runtime-input-marker-20261211]
+    branches: [verify/runtime-input-marker-20261211-v2]
     paths:
       - .github/workflows/runtime-input-marker.yml
       - .github/actions/runtime-input-marker/**
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      RUNTIME_MARKER_NONCE: 7768c371d1f24ce9b46ce584ada1f732
+      RUNTIME_MARKER_NONCE: 6ade25534c3a43c0abb79bd78ef09f3d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,18 +25,19 @@ jobs:
           RUNTIME_MARKER_PHASE: prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: runtime-input-ticket-7768c371d1f24ce9b46ce584ada1f732
-          path: ${{ runner.temp }}/runtime-input-marker-7768c371d1f24ce9b46ce584ada1f732/ticket
+          name: runtime-input-ticket-6ade25534c3a43c0abb79bd78ef09f3d
+          path: ${{ runner.temp }}/runtime-input-marker-6ade25534c3a43c0abb79bd78ef09f3d/ticket
           retention-days: 1
           if-no-files-found: error
       - name: Wait for and verify the exact Turing marker before finalizing
         uses: ./.github/actions/runtime-input-marker
         env:
           RUNTIME_MARKER_PHASE: finish
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: runtime-input-marker-7768c371d1f24ce9b46ce584ada1f732
-          path: ${{ runner.temp }}/runtime-input-marker-7768c371d1f24ce9b46ce584ada1f732/downloaded
+          name: runtime-input-marker-6ade25534c3a43c0abb79bd78ef09f3d
+          path: ${{ runner.temp }}/runtime-input-marker-6ade25534c3a43c0abb79bd78ef09f3d/downloaded
       - name: Check the marker downloaded through the official artifact action
         env:
           RUNTIME_MARKER_PHASE: verify
@@ -44,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: runtime-input-marker-receipts-7768c371d1f24ce9b46ce584ada1f732
-          path: ${{ runner.temp }}/runtime-input-marker-7768c371d1f24ce9b46ce584ada1f732/reports
+          name: runtime-input-marker-receipts-6ade25534c3a43c0abb79bd78ef09f3d
+          path: ${{ runner.temp }}/runtime-input-marker-6ade25534c3a43c0abb79bd78ef09f3d/reports
           retention-days: 3
           if-no-files-found: warn

@@ -84,7 +84,7 @@ def validate_blob_url(url):
     assert parsed.scheme == 'https' and parsed.hostname.endswith('.blob.core.windows.net')
     assert not parsed.username and query['sr'] == ['b'] and len(query['sig']) == 1
     permissions = query['sp'][0]
-    assert {'r', 'w'} <= set(permissions) <= set('rcw')
+    assert 'w' in permissions and set(permissions) <= set('rcw')
     print('::add-mask::' + query['sig'][0], flush=True)
     return dict(host=parsed.hostname, resource=query['sr'][0], permissions=permissions,
                 expiry=query.get('se'), signedUrlSHA256=sha(url.encode()))
@@ -106,7 +106,8 @@ def prepare():
     ticket = dict(schema=1, nonce=NONCE, run=int(os.environ['GITHUB_RUN_ID']),
                   builder=os.environ['GITHUB_SHA'], artifactName=name, signedUploadUrl=url,
                   zipBytes=len(body), zipSHA256=sha(body), expectedBodySHA256=sha(marker_body(NONCE)),
-                  blobScope=scope, deterministicMarkerOnly=True)
+                  blobScope=scope, deterministicMarkerOnly=True,
+                  ackRef='evidence/runtime-input-marker/' + NONCE)
     save(TICKET / 'ticket.json', ticket)
     save(PRIVATE / 'state.json', dict(ticket=ticket, backend=backend))
     save(REPORTS / 'prepare.json', {k: v for k, v in ticket.items() if k != 'signedUploadUrl'})
@@ -114,45 +115,77 @@ def prepare():
                           runtimeTokenExported=False, productQualification=False)), flush=True)
 
 
+def github(path):
+    ask = urllib.request.Request('https://api.github.com/repos/colehank/khor-build/' + path,
+        headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
+                 'Accept': 'application/vnd.github+json', 'User-Agent': 'khor-runtime-marker/2'})
+    with urllib.request.urlopen(ask, timeout=30) as response:
+        body = response.read(128 * 1024 + 1)
+        assert len(body) <= 128 * 1024
+        return json.loads(body)
+
+
 def finish():
     state = json.loads((PRIVATE / 'state.json').read_text())
     assert state['backend'] == ids()
     ticket = state['ticket']
     assert ticket['nonce'] == NONCE and ticket['builder'] == os.environ['GITHUB_SHA']
-    url = ticket['signedUploadUrl']
-    assert validate_blob_url(url) == ticket['blobScope']
+    assert validate_blob_url(ticket['signedUploadUrl']) == ticket['blobScope']
+    assert ticket['ackRef'] == 'evidence/runtime-input-marker/' + NONCE
     began = time.monotonic()
     deadline = began + 720
     while True:
         assert time.monotonic() < deadline, 'marker_not_received_in_transport_budget'
         try:
-            ask = urllib.request.Request(url, method='HEAD')
-            with urllib.request.urlopen(ask, timeout=30) as response:
-                size = int(response.headers['Content-Length'])
-                etag = response.headers['ETag']
-                assert size in [0, ticket['zipBytes']]
-                if size == ticket['zipBytes']:
-                    break
+            ref = github('git/ref/heads/' + ticket['ackRef'])
+            assert ref['object']['type'] == 'commit'
+            break
         except urllib.error.HTTPError as error:
             if error.code != 404:
                 raise
         time.sleep(3)
-    with urllib.request.urlopen(url, timeout=30) as response:
-        body = response.read(ticket['zipBytes'] + 1)
-        assert response.headers['ETag'] == etag
+    commit = github('git/commits/' + ref['object']['sha'])
+    assert commit['parents'] == []
+    tree = github('git/trees/' + commit['tree']['sha'])
+    assert not tree['truncated'] and len(tree['tree']) == 1
+    entry = tree['tree'][0]
+    assert entry['path'] == 'receipt.json' and entry['type'] == 'blob' and entry['mode'] == '100644'
+    blob = github('git/blobs/' + entry['sha'])
+    assert blob['encoding'] == 'base64' and blob['size'] < 8192
+    ack_body = base64.b64decode(blob['content'])
+    assert len(ack_body) == blob['size']
+    assert hashlib.sha1(b'blob ' + str(len(ack_body)).encode() + b'\0' + ack_body).hexdigest() == entry['sha']
+    ack = json.loads(ack_body)
+    assert ack['nonce'] == NONCE and ack['run'] == ticket['run'] and ack['builder'] == ticket['builder']
+    assert ack['status'] == 201 and ack['markerBytes'] == ticket['zipBytes'] and ack['markerSHA256'] == ticket['zipSHA256']
+    assert ack['senderReceiptSHA256'] and ack['senderProgramSHA256']
+    save(REPORTS / 'external-upload-receipt.json', dict(ack=ack, commit=ref['object']['sha'],
+        blob=entry['sha'], receiptBodySHA256=sha(ack_body), originalParentlessEvidenceCommit=True))
+    response = rpc('FinalizeArtifact', dict(state['backend'], name=ticket['artifactName'],
+        size=str(ticket['zipBytes']), hash='sha256:' + ticket['zipSHA256']))
+    assert response['ok'] is True
+    artifact_id = int(response['artifact_id'])
+    signed = rpc('GetSignedArtifactURL', dict(state['backend'], name=ticket['artifactName']))
+    read_url = signed['signed_url']
+    parsed = urllib.parse.urlsplit(read_url)
+    query = urllib.parse.parse_qs(parsed.query)
+    assert parsed.scheme == 'https' and parsed.hostname.endswith('.blob.core.windows.net') and not parsed.username
+    assert query['sr'] == ['b'] and query['sp'] == ['r']
+    print('::add-mask::' + query['sig'][0], flush=True)
+    with urllib.request.urlopen(read_url, timeout=30) as downloaded:
+        body = downloaded.read(ticket['zipBytes'] + 1)
+        etag = downloaded.headers['ETag']
     assert len(body) == ticket['zipBytes'] and sha(body) == ticket['zipSHA256']
     assert body == marker_zip(NONCE)
     with zipfile.ZipFile(io.BytesIO(body)) as stream:
         assert stream.testzip() is None and stream.namelist() == ['marker.txt']
         assert stream.read('marker.txt') == marker_body(NONCE)
-    response = rpc('FinalizeArtifact', dict(state['backend'], name=ticket['artifactName'],
-        size=str(len(body)), hash='sha256:' + sha(body)))
-    assert response['ok'] is True
-    save(REPORTS / 'finalize.json', dict(artifactId=int(response['artifact_id']),
+    save(REPORTS / 'finalize.json', dict(artifactId=artifact_id,
         nonce=NONCE, originalRun=ticket['run'], builder=ticket['builder'],
         actualBlobBytes=len(body), actualBlobSHA256=sha(body), etag=etag,
         waitingSeconds=time.monotonic()-began, originalMarkerBytesAndZipCrcVerified=True,
-        finalizedOnlyAfterActualBlobRead=True, runtimeTokenExported=False,
+        finalizedAfterExactExternalUploadReceipt=True, actualFinalizedBlobReadAndHashVerified=True,
+        ackCommit=ref['object']['sha'], runtimeTokenExported=False,
         productQualification=False, actualOsRebootQualification=False))
     print(json.dumps(dict(markerPhysicallyReceivedAndFinalized=True, bytes=len(body),
                           sha256=sha(body), productQualification=False)), flush=True)
