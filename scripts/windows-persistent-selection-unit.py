@@ -90,7 +90,7 @@ def checked(args, name, seconds, cwd):
 def inventory():
     assert subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD^{tree}"], env=environment, text=True).strip() == info["tree"]
     expected = git_map(source, info["build_commit"])
-    assert len(expected) == 3579
+    assert len(expected) == 3586
     actual = {name: sha(source / name) for name in expected}
     assert actual == expected
     assert not subprocess.check_output(["git", "-C", str(source), "status", "--porcelain"], env=environment)
