@@ -109,8 +109,8 @@ try:
     assert ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)) and memory.availablePhysical >= 2 * 1024**3
     result["admission"] = dict(diskFreeBytes=shutil.disk_usage(private).free, memoryAvailableBytes=memory.availablePhysical)
     info = json.loads((package / "source.json").read_text())
-    assert info["base_commit"] == "2edbc65caa0d46e9fc94aeeebcd882a64b6e59ab"
-    assert info["tree"] == "ebbeba071c1df5dce9c37ebe2bf8f5d9187daaff" and not info["dirty"]
+    assert info["base_commit"] == "f2c97ad7ae6c1de1fc2e8cf0e5a18c51903ec603"
+    assert info["tree"] == "fa757e12b4f638c321b0acc27c12964120baff1f" and not info["dirty"]
     result["identity"] = identity(info)
     save("source.json", info)
     subprocess.run(["git", "--git-dir=" + str(package / "source.git"), "fsck", "--strict"],
@@ -151,7 +151,7 @@ finally:
         try:
             after = inventory()
             save("source-after.json", after)
-            result["allTracked3579SourceBytesBeforeAfterUnchanged"] = after == before
+            result["allTracked3586SourceBytesBeforeAfterUnchanged"] = after == before
         except BaseException as error:
             result.update(exit=1, sourceAfterError=repr(error))
     save("unit-result.json", result)
