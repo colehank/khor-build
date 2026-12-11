@@ -1,0 +1,5 @@
+name: Prepare or finish one deterministic input marker
+description: Uses only this job's artifact backend; exports one blob ticket.
+runs:
+  using: node24
+  main: main.cjs
