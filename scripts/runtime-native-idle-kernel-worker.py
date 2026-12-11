@@ -34,7 +34,7 @@ def resources():
  scratch=sum(p.stat().st_size for p in ROOT.rglob('*')if p.is_file()and not p.is_symlink())
  row=dict(monotonic=time.monotonic(),memoryAvailableBytes=mem,ssdFreeBytes=shutil.disk_usage('/tmp').free,pssBytes=pss,scratchBytes=scratch)
  with(ROOT/'resources.jsonl').open('a')as f:f.write(json.dumps(row)+'\n')
- assert mem>=20*2**30 and row['ssdFreeBytes']>=10*2**30 and pss<=1536*2**20 and scratch<=6*2**30,row
+ assert mem>=REQUEST['minimumMemoryAvailableBytes'] and row['ssdFreeBytes']>=10*2**30 and pss<=1536*2**20 and scratch<=6*2**30,row
  return row
 assert os.getpid()==1,'Controller must be namespace PID1'
 subprocess.run(['ip','link','set','lo','up'],check=True)

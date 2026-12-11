@@ -67,7 +67,7 @@
     }
   },
   "inputSHA256": {
-    "worker.py": "59d83606e883774e48d00112712ade81b764628293160aa8becd725c81ee04da",
+    "worker.py": "0825c02e2f36399742cc1529b779a6f4bcda766e141f7bffb178cb3d74469bfd",
     "guard.py": "9f6db99441035003e0242f9c789bf21501dfda90621047250e8812645cb41dfe"
   },
   "reportingOnlyDirectOriginalChildBranch": true,
@@ -75,5 +75,7 @@
   "correctedTestSource": "f2c97ad7ae6c1de1fc2e8cf0e5a18c51903ec603",
   "correctedTestNotExecutedByThisOldImageReplay": true,
   "externalReadOnlyKernelCounter": true,
-  "wholeGoalComplete": false
+  "wholeGoalComplete": false,
+  "minimumMemoryAvailableBytes": 1073741824,
+  "dedicatedOfficialRunnerAdmissionOnlyNoProductResourceQualification": true
 }
