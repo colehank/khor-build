@@ -1,8 +1,8 @@
-name: Verify first legacy Windows failed-boot
-run-name: runtime first legacy failed-boot 3b8c37462e3f47cc87344c029cd76ee2
+name: Verify f2 Windows legacy-first-failed
+run-name: runtime f2 legacy-first-failed afd45e794c1647ecaf5b66f7c5d04469
 on:
   push:
-    branches: [verify/runtime-windows-legacy-first-failed-boot-v2-de4-20261211]
+    branches: [verify/runtime-windows-f2-legacy-first-failed-20261211]
 permissions:
   contents: read
   actions: read
@@ -11,12 +11,12 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     concurrency:
-      group: runtime-architecture-windows-legacy-first-failed-boot-v2-de4
+      group: runtime-architecture-windows-f2-legacy-first-failed
       cancel-in-progress: false
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
-      RESIDENT_REQUEST_ID: '3b8c37462e3f47cc87344c029cd76ee2'
+      RESIDENT_REQUEST_ID: 'afd45e794c1647ecaf5b66f7c5d04469'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,14 +28,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: dev-source
-          run-id: 48532180750
+          run-id: 48720984904
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/current-resident-frozen-source
       - name: Fetch the same qualified MSI and ACP fixture
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: windows-package-installed-test-package
-          run-id: 48532180750
+          run-id: 48720984904
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/current-resident-frozen-package
       - name: Observe first legacy bootstrap, unready rollback and real installer retry
