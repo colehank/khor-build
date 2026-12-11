@@ -1,0 +1,37 @@
+name: Native runtime kernel replay
+run-name: native kernel replay f77920ac9c90498b910fd1c1116c3835
+on:
+  push:
+    branches: [verify/runtime-native-idle-kernel-20261211]
+    paths: [.github/workflows/runtime-native-idle-kernel.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          persist-credentials: false
+      - name: Replay original frozen programs with an independent kernel counter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 control/scripts/runtime-native-idle-kernel-prepare.py "$RUNNER_TEMP/native-kernel-replay"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: native-kernel-replay-f77920ac9c90498b910fd1c1116c3835
+          path: |
+            ${{ runner.temp }}/native-kernel-replay/*.json
+            ${{ runner.temp }}/native-kernel-replay/*.jsonl
+            ${{ runner.temp }}/native-kernel-replay/*.py
+            ${{ runner.temp }}/native-kernel-replay/*.log
+            ${{ runner.temp }}/native-kernel-replay/baseline/*.log
+            ${{ runner.temp }}/native-kernel-replay/baseline/*.jsonl
+            ${{ runner.temp }}/native-kernel-replay/candidate/*.log
+            ${{ runner.temp }}/native-kernel-replay/candidate/*.jsonl
+          if-no-files-found: error
+          retention-days: 7

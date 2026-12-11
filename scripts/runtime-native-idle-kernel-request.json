@@ -1,0 +1,79 @@
+{
+  "nonce": "f77920ac9c90498b910fd1c1116c3835",
+  "lanes": {
+    "baseline": {
+      "remotePath": "/nfs/t1/userhome/zzl-zgh/khor-runtime-architecture-archive/20261203/native-idle-baa66120b-v2.5f4e8c9ae9564b7faa29c9d6d630e0f8/16480601903",
+      "artifactId": 16480601903,
+      "name": "native-idle-5f4e8c9ae9564b7faa29c9d6d630e0f8-baseline-images",
+      "archiveBytes": 78884908,
+      "archiveSHA256": "e25a479b102e1f5362426f5dacca06a03299410a817a0ebf7502c58383887200",
+      "members": {
+        "actual-test-images.zip": {
+          "bytes": 79151130,
+          "sha256": "e9f4c3aab91e5b263eeaa556f3aacf7f2e25950a2421e9465b06a06a3a43aea2",
+          "first64Hex": "504b0304140000000800f10d8b5d4326c338aad2440280e85f060a0000006b686f725f6167656e74ecbd097c13c5fbf8bf490b94a310ee8208e110cbdd1628e5"
+        }
+      },
+      "physicalArchivedImages": {
+        "khor_agent": {
+          "bytes": 106948736,
+          "sha256": "6ea3f4d5266468fd751212370bff6b653a8bfccf3519952cf39b8e269a4ca24f",
+          "first64Hex": "7f454c4602010100000000000000000002003e000100000000844c0200000000400000000000000040df5f060000000000000000400038000900400025002400"
+        },
+        "native_commands_tests": {
+          "bytes": 110144744,
+          "sha256": "6765ce6b719df9ebdd905fa4769a160c5030468c43dc1ef0d85e56e6d5ec2f15",
+          "first64Hex": "7f454c4602010100000000000000000003003e000100000000245001000000004000000000000000a8a490060000000000000000400038000c00400021002000"
+        }
+      },
+      "allMembersReadToEOFAndCRCChecked": true,
+      "noProductExecution": true,
+      "qualificationNotAssessed": true,
+      "wholeGoalComplete": false,
+      "localUtc": "2026-12-11T02:58:10.536393+00:00",
+      "logicalSource": "8d9796f1fb38e6191582b3aa263ff792c12b15df"
+    },
+    "candidate": {
+      "remotePath": "/nfs/t1/userhome/zzl-zgh/khor-runtime-architecture-archive/20261203/native-idle-baa66120b-v2.5f4e8c9ae9564b7faa29c9d6d630e0f8/16479984912",
+      "artifactId": 16479984912,
+      "name": "native-idle-5f4e8c9ae9564b7faa29c9d6d630e0f8-candidate-images",
+      "archiveBytes": 78884879,
+      "archiveSHA256": "5940d1fa4923898a792490bc41170014177489ca8123abd8671fa583123c18bc",
+      "members": {
+        "actual-test-images.zip": {
+          "bytes": 79152481,
+          "sha256": "d967ef68abd06618b3543dcffdb8a3bcd1df527c446210982d09ae850b4d7878",
+          "first64Hex": "504b0304140000000800ef0d8b5d0542302060d1440280e85f060a0000006b686f725f6167656e74ecbd097c13c5fbf8bf490b94a310ee8208e110cbdd1628e5"
+        }
+      },
+      "physicalArchivedImages": {
+        "khor_agent": {
+          "bytes": 106948736,
+          "sha256": "6393bb20093fbe6d5eea4ad7bb19134232bc6590a450fa66e042be1876859e53",
+          "first64Hex": "7f454c4602010100000000000000000002003e000100000000844c0200000000400000000000000040df5f060000000000000000400038000900400025002400"
+        },
+        "native_commands_tests": {
+          "bytes": 110144744,
+          "sha256": "b78bbc23f742ef6a44420591558528f6aed0c8390d665b0940cdc262e04c7362",
+          "first64Hex": "7f454c4602010100000000000000000003003e000100000000245001000000004000000000000000a8a490060000000000000000400038000c00400021002000"
+        }
+      },
+      "allMembersReadToEOFAndCRCChecked": true,
+      "noProductExecution": true,
+      "qualificationNotAssessed": true,
+      "wholeGoalComplete": false,
+      "localUtc": "2026-12-11T02:41:51.626058+00:00",
+      "logicalSource": "baa66120b06b340bebd05271e6ff9103741a2dda"
+    }
+  },
+  "inputSHA256": {
+    "worker.py": "59d83606e883774e48d00112712ade81b764628293160aa8becd725c81ee04da",
+    "guard.py": "9f6db99441035003e0242f9c789bf21501dfda90621047250e8812645cb41dfe"
+  },
+  "reportingOnlyDirectOriginalChildBranch": true,
+  "original300SecondBudgetAnd17JobsAndDefaultWorkersAndStacksKept": true,
+  "correctedTestSource": "f2c97ad7ae6c1de1fc2e8cf0e5a18c51903ec603",
+  "correctedTestNotExecutedByThisOldImageReplay": true,
+  "externalReadOnlyKernelCounter": true,
+  "wholeGoalComplete": false
+}
