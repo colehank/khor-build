@@ -1,8 +1,8 @@
-name: Verify de4 Windows failed-boot
-run-name: runtime de4 failed-boot db7f12ee72de405491069a21b19c9337
+name: Verify f2 Windows failed-boot
+run-name: runtime f2 failed-boot 8b4d283b586e4446b27e474efdb758b6
 on:
   push:
-    branches: [verify/runtime-windows-de4e546-failed-boot-20261210]
+    branches: [verify/runtime-windows-f2-failed-boot-20261211]
 permissions:
   contents: read
   actions: read
@@ -11,12 +11,12 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     concurrency:
-      group: runtime-architecture-windows-de4e546-failed-boot
+      group: runtime-architecture-windows-f2-failed-boot
       cancel-in-progress: false
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
-      RESIDENT_REQUEST_ID: 'db7f12ee72de405491069a21b19c9337'
+      RESIDENT_REQUEST_ID: '8b4d283b586e4446b27e474efdb758b6'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,14 +28,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: dev-source
-          run-id: 48532180750
+          run-id: 48720984904
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/current-resident-frozen-source
       - name: Fetch the same qualified MSI and ACP fixture
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: windows-package-installed-test-package
-          run-id: 48532180750
+          run-id: 48720984904
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/current-resident-frozen-package
       - name: Observe the real thirty-second unready timeout and installer retry
