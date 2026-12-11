@@ -73,7 +73,7 @@ def source_view(label):
             assert bool(actual.stat().st_mode & stat.S_IXUSR) == (mode == b'100755'), name
         files[name] = dict(mode=mode.decode(), blob=oid.decode(), bytes=len(body), sha256=hashlib.sha256(body).hexdigest())
     reader.stdin.close()
-    assert reader.wait(timeout=15) == 0 and len(files) == 3585
+    assert reader.wait(timeout=15) == 0 and len(files) == case['physicalSourceFiles']
     value = dict(source=case['base_commit'], tree=case['tree'], snapshot=case['snapshot_commit'],
         files=files, actualPhysicalTrackedBytesAndGitModesMatch=True,
         onlyNativeLibraryAndAgentFixtureScopeNotShippingOrGitHistoryQualification=True)
@@ -98,7 +98,7 @@ def birth(child):
 env = dict(os.environ)
 original_home = Path(env['HOME'])
 for key in list(env):
-    if key.startswith('KHOR_') or key.endswith('_TOKEN') or key.endswith('_API_KEY') or key in [
+    if key.startswith(('KHOR_', 'CARGO_PROFILE_', 'CARGO_BUILD_')) or key.endswith('_TOKEN') or key.endswith('_API_KEY') or key in [
         'RUST_MIN_STACK', 'TOKIO_WORKER_THREADS', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTDOCFLAGS',
         'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER', 'PYTHONPATH', 'PYTHONHOME', 'SSH_AUTH_SOCK']:
         env.pop(key)
@@ -125,6 +125,7 @@ def step(label, command, seconds, cwd=source):
         child = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
             **(dict(start_new_session=True) if os.name != 'nt' else {}))
         identity = birth(child)
+        save(label + '-accepted.json', dict(command=command,pid=child.pid,birth=identity,timeoutSeconds=seconds))
         try:
             code = child.wait(timeout=seconds)
         except subprocess.TimeoutExpired:

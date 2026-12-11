@@ -1,9 +1,9 @@
 name: Runtime publication verification
-run-name: runtime publication verification b2d99fc3105542869b4843856362a68b
+run-name: runtime publication verification d7a6873825674fe08fe5b25e5afed3e6
 
 on:
   push:
-    branches: [verify/runtime-publication-units-v2-20261211]
+    branches: [verify/runtime-f2-native-libraries-20261211]
     paths: [.github/workflows/runtime-publication.yml]
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
           - lane: baseline
             snapshot: e84a84e699b0f81c21e6cc5e6c8f07100971ba1d
           - lane: candidate
-            snapshot: 28f273867bae4db0960559f8df063d4364c53a44
+            snapshot: dc72619064aeb45bbd9b017d4d105da946a2a287
     runs-on: ${{ matrix.os }}
     timeout-minutes: 105
     defaults:
@@ -57,14 +57,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: publication-reports-${{ matrix.os }}-${{ matrix.source.lane }}
+          name: publication-reports-d7a6873825674fe08fe5b25e5afed3e6-${{ matrix.os }}-${{ matrix.source.lane }}
           path: ${{ runner.temp }}/publication-${{ matrix.source.lane }}/reports
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: publication-images-${{ matrix.os }}-${{ matrix.source.lane }}
+          name: publication-images-d7a6873825674fe08fe5b25e5afed3e6-${{ matrix.os }}-${{ matrix.source.lane }}
           path: ${{ runner.temp }}/publication-${{ matrix.source.lane }}/actual-test-images.zip
           if-no-files-found: warn
           retention-days: 7

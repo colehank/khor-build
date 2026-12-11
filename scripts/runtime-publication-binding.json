@@ -1,5 +1,5 @@
 {
-  "nonce": "b2d99fc3105542869b4843856362a68b",
+  "nonce": "d7a6873825674fe08fe5b25e5afed3e6",
   "repository": "colehank/khor-build",
   "cases": {
     "baseline": {
@@ -11,18 +11,20 @@
       "excluded_untracked_count": 0,
       "snapshot_commit": "e84a84e699b0f81c21e6cc5e6c8f07100971ba1d",
       "repository": "colehank/khor-build",
-      "snapshot_ref": "snapshots/runtime-publication-3f0381c32ba947dcb97900dec5b737f7-baseline"
+      "snapshot_ref": "snapshots/runtime-publication-3f0381c32ba947dcb97900dec5b737f7-baseline",
+      "physicalSourceFiles": 3585
     },
     "candidate": {
       "schema": 1,
-      "base_commit": "5ab7400ef7cd1ea6f8123b2e6377797a40f162b6",
-      "tree": "1f469566dc104d60eb6b24c2e1709b576dd5d39a",
+      "base_commit": "f2c97ad7ae6c1de1fc2e8cf0e5a18c51903ec603",
+      "tree": "fa757e12b4f638c321b0acc27c12964120baff1f",
       "dirty": false,
-      "created_at": "2026-12-10T20:24:53.389480+00:00",
+      "created_at": "2026-12-11T03:22:54.942219+00:00",
       "excluded_untracked_count": 0,
-      "snapshot_commit": "28f273867bae4db0960559f8df063d4364c53a44",
+      "snapshot_commit": "dc72619064aeb45bbd9b017d4d105da946a2a287",
       "repository": "colehank/khor-build",
-      "snapshot_ref": "snapshots/runtime-publication-3f0381c32ba947dcb97900dec5b737f7-candidate"
+      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-candidate",
+      "physicalSourceFiles": 3586
     }
   },
   "regressionName": "tests::fresh_publication_reads_back_once_and_existing_images_are_revalidated",
@@ -44,5 +46,7 @@
   "allOriginalInventoryIncludingIgnoredRequired": true,
   "originalAcceptedRun": 48643490320,
   "originalAcceptedRunUntouched": true,
-  "noShippingNodeOrFrontendBuildPerformed": true
+  "noShippingNodeOrFrontendBuildPerformed": true,
+  "currentFullSourceNativeLibrariesNotWholeProductQualification": true,
+  "onlySourceBindingAndObservationChanged": true
 }
