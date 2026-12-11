@@ -1,0 +1,19 @@
+{
+  "nonce": "f680a0c0c1bf4221be20cf2fec354691",
+  "archiveBytes": 647993437,
+  "archiveSHA256": "9d2b928118d6dc44723df8d5cad066f5244afed1a6991294b14eabbe6ef207d9",
+  "manifest": {
+    "schema": 1,
+    "nonce": "f680a0c0c1bf4221be20cf2fec354691",
+    "files": {
+      "focal-server-cloudimg-amd64.img": {
+        "bytes": 647992832,
+        "sha256": "18f2977d77dfea1b74aee14533bd21c34f789139e949c57023b7364894b7e5e9"
+      }
+    },
+    "sourceChecksumSignaturePreviouslyVerified": true,
+    "onlyOsBaseDataNoProductOrGuestExecution": true
+  },
+  "manifestSHA256": "02b95043e3cde8b1abbd041efdb14e90211f09b9654c78dc257ac6ce08522c6c",
+  "transportBudgetSeconds": 1800
+}
