@@ -1,8 +1,8 @@
 name: Native runtime idle retirement
-run-name: native runtime idle 5f4e8c9ae9564b7faa29c9d6d630e0f8
+run-name: native runtime idle 30c31854526f449e951f5509f619770d
 on:
   push:
-    branches: [verify/runtime-native-idle-v2-20261211]
+    branches: [verify/runtime-native-idle-fixed-20261211]
     paths: [.github/workflows/runtime-native-idle.yml]
 permissions:
   contents: read
@@ -14,13 +14,13 @@ jobs:
       matrix:
         source:
           - lane: baseline
-            snapshot: 2edf3bc73fa136e9208fef71d6bb3277ff766429
+            snapshot: c16a672f5a6c29a3e8fb153931c31dcbd71dadf4
           - lane: candidate
-            snapshot: 785ad4c96ba52ed5259ba75a3cee234ebb3c907f
+            snapshot: dc72619064aeb45bbd9b017d4d105da946a2a287
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     env:
-      NATIVE_IDLE_REQUEST_ID: 5f4e8c9ae9564b7faa29c9d6d630e0f8
+      NATIVE_IDLE_REQUEST_ID: 30c31854526f449e951f5509f619770d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,14 +45,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: native-idle-5f4e8c9ae9564b7faa29c9d6d630e0f8-${{ matrix.source.lane }}-reports
+          name: native-idle-30c31854526f449e951f5509f619770d-${{ matrix.source.lane }}-reports
           path: ${{ runner.temp }}/native-idle-${{ matrix.source.lane }}/reports
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: native-idle-5f4e8c9ae9564b7faa29c9d6d630e0f8-${{ matrix.source.lane }}-images
+          name: native-idle-30c31854526f449e951f5509f619770d-${{ matrix.source.lane }}-images
           path: ${{ runner.temp }}/native-idle-${{ matrix.source.lane }}/actual-test-images.zip
           if-no-files-found: warn
           retention-days: 7

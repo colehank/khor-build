@@ -1,28 +1,28 @@
 {
-  "nonce": "5f4e8c9ae9564b7faa29c9d6d630e0f8",
+  "nonce": "30c31854526f449e951f5509f619770d",
   "repository": "colehank/khor-build",
   "cases": {
     "baseline": {
       "schema": 1,
-      "base_commit": "8d9796f1fb38e6191582b3aa263ff792c12b15df",
-      "tree": "0eff0e2c721ae546b57b35a711c8e24f9a791b22",
+      "base_commit": "3b6919ea250b0267b48c3fdc8e49c91e4c9b0e64",
+      "tree": "bfc56f372e3c4bea270a44b9073d3f437ce58a26",
       "dirty": false,
-      "created_at": "2026-12-11T01:37:00.090422+00:00",
+      "created_at": "2026-12-11T03:22:53.752193+00:00",
       "excluded_untracked_count": 0,
-      "snapshot_commit": "2edf3bc73fa136e9208fef71d6bb3277ff766429",
+      "snapshot_commit": "c16a672f5a6c29a3e8fb153931c31dcbd71dadf4",
       "repository": "colehank/khor-build",
-      "snapshot_ref": "snapshots/native-idle-5f4e8c9ae9564b7faa29c9d6d630e0f8-baseline"
+      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-baseline"
     },
     "candidate": {
       "schema": 1,
-      "base_commit": "baa66120b06b340bebd05271e6ff9103741a2dda",
-      "tree": "7944276c29fbad00ca0401b6e38e23a8bbb51541",
+      "base_commit": "f2c97ad7ae6c1de1fc2e8cf0e5a18c51903ec603",
+      "tree": "fa757e12b4f638c321b0acc27c12964120baff1f",
       "dirty": false,
-      "created_at": "2026-12-11T01:37:01.198294+00:00",
+      "created_at": "2026-12-11T03:22:54.942219+00:00",
       "excluded_untracked_count": 0,
-      "snapshot_commit": "785ad4c96ba52ed5259ba75a3cee234ebb3c907f",
+      "snapshot_commit": "dc72619064aeb45bbd9b017d4d105da946a2a287",
       "repository": "colehank/khor-build",
-      "snapshot_ref": "snapshots/native-idle-5f4e8c9ae9564b7faa29c9d6d630e0f8-candidate"
+      "snapshot_ref": "snapshots/native-idle-30c31854526f449e951f5509f619770d-candidate"
     }
   },
   "perBuildSeconds": 3600,

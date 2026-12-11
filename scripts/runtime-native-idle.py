@@ -216,13 +216,24 @@ try:
     assert [row['phase']for row in rows] == ['baseline']*3+['burst_completed']+['steady']*10+['shutdown']
     assert [row['completedJobs']for row in rows] == [1,2,3,7]+list(range(8,18))+[17]
     assert len({(row['pid'],row['birth'])for row in rows}) == 1
-    assert all(row['namedThreads'] == len(row['threads'])for row in rows) and rows[-1]['namedThreads'] == 0
+    assert all(row['ownedRuntimeThreads'] == len(row['threads'])for row in rows) and rows[-1]['ownedRuntimeThreads'] == 0
     assert 'NATIVE_RUNTIME_ACTIVE_IO heldMilliseconds=1500 released=false' in child
     raw_result = re.findall(r'^NATIVE_RUNTIME_IDLE_RESULT=(.*)$',child,re.M)
     assert len(raw_result) == 1
     result = json.loads(raw_result[0])
-    base = [row['namedThreads']for row in rows if row['phase']=='baseline']
-    late = [row['namedThreads']for row in rows if row['phase']=='steady'][-4:]
+    workers = {row['availableParallelism']for row in rows}
+    assert len(workers) == 1 and next(iter(workers)) > 0
+    pre_runtime = {tuple(identity)for identity in rows[0]['preRuntimeThreads']}
+    assert len(pre_runtime) >= 2
+    for row in rows:
+        identities = {(thread['tid'],thread['birth'])for thread in row['threads']}
+        assert len(identities) == row['ownedRuntimeThreads']
+        assert {tuple(identity)for identity in row['preRuntimeThreads']} == pre_runtime
+        assert not identities.intersection(pre_runtime)
+        assert all(thread['name'] and thread['tid'] > 0 and thread['birth'] >= int(row['birth'])for thread in row['threads'])
+    assert all(row['ownedRuntimeThreads'] >= next(iter(workers))for row in rows[:-1])
+    base = [row['ownedRuntimeThreads']for row in rows if row['phase']=='baseline']
+    late = [row['ownedRuntimeThreads']for row in rows if row['phase']=='steady'][-4:]
     assert result['baselineRange'] == [min(base),max(base)]
     assert result['lateSteadyRange'] == [min(late),max(late)]
     assert result['completedJobs'] == 17 and result['activeIoSurvivedIdleLifetime'] and result['allOwnedThreadsExited']
