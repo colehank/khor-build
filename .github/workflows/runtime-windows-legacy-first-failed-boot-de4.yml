@@ -1,8 +1,8 @@
 name: Verify first legacy Windows failed-boot
-run-name: runtime first legacy failed-boot b2ec17cdf4a14e0192a014fbda071e0d
+run-name: runtime first legacy failed-boot 3b8c37462e3f47cc87344c029cd76ee2
 on:
   push:
-    branches: [verify/runtime-windows-legacy-first-failed-boot-de4-20261211]
+    branches: [verify/runtime-windows-legacy-first-failed-boot-v2-de4-20261211]
 permissions:
   contents: read
   actions: read
@@ -11,12 +11,12 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     concurrency:
-      group: runtime-architecture-windows-legacy-first-failed-boot-de4
+      group: runtime-architecture-windows-legacy-first-failed-boot-v2-de4
       cancel-in-progress: false
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
-      RESIDENT_REQUEST_ID: 'b2ec17cdf4a14e0192a014fbda071e0d'
+      RESIDENT_REQUEST_ID: '3b8c37462e3f47cc87344c029cd76ee2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

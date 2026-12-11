@@ -103,57 +103,58 @@ def continuity(fixture, pair, producer):
     assert fixture.generation(pair['terminal']) == pair['generation']
 
 
-def upgraded_runtime(fixture, legacy_owner):
-    """Read actual readiness and process roles; never start or stop a process."""
+def observe_bootstrapped_runtime(fixture, keeper, expected, dedicated):
+    """Prove the adopted new owner directly; retain the real original Popen separately."""
+    assert fixture.owned[keeper['pid']]['birth'] == keeper['birth']
+    assert keeper['sha256'] == cold.CONFIG['currentCliSHA256']
+    runtime = (fixture.root / 'runtime').resolve(strict=True)
+    assert Path(keeper['image']).resolve(strict=True).is_relative_to(runtime)
     def ready():
         try:
-            endpoint = json.loads((fixture.store / 'endpoint.json').read_text())
+            fixture.same(keeper)
+            endpoint = json.loads((fixture.store/'endpoint.json').read_text())
             if endpoint.get('ipc_cookie'):
                 fixture.secrets.add(endpoint['ipc_cookie'])
             node = fixture.identity(endpoint['pid'])
-            if node is None or node['sha256'] not in {
-                    cold.CONFIG['currentCliSHA256'], cold.CONFIG['currentServerSHA256']}:
+            if node is None or node['sha256'] != expected:
                 return None
-            assert Path(node['image']).resolve().is_relative_to(fixture.root.resolve())
-            socket.create_connection(('127.0.0.1', endpoint['ipc_port']), timeout=0.25).close()
-            socket.create_connection(('127.0.0.1', fixture.port), timeout=0.25).close()
-            parents = fixture.process_parents()
-            owner = fixture.identity(parents[node['pid']], physical=False)
-            if owner is None:
+            assert node['pid'] not in fixture.protected
+            path = Path(node['image']).resolve(strict=True)
+            assert path.is_relative_to(runtime)
+            assert path.name.lower() == ('khor-server.exe' if dedicated else 'khor.exe')
+            assert fixture.process_parents().get(node['pid']) == keeper['pid']
+            assert int((fixture.store/'serve.pid').read_text()) == keeper['pid']
+            selected = FAULT['original']['read_selection'](FAULT['original']['selection_path'](fixture))
+            if selected['pending'] is not None or selected['ready'] is None:
                 return None
-            if owner['pid'] == legacy_owner['pid']:
-                # MSI can replace the named installed file while this retained
-                # Popen/FILETIME still identifies the original executing image.
-                # A post-upgrade file hash cannot relabel that old process.
-                assert owner['birth'] == legacy_owner['birth']
-                mode = 'original_legacy_foreground_keeper'
-            else:
-                physical_owner = fixture.identity(owner['pid'])
-                if physical_owner is None:
-                    return None
-                assert physical_owner['birth'] == owner['birth']
-                assert Path(physical_owner['image']).resolve() == Path(owner['image']).resolve()
-                owner = physical_owner
-                assert Path(owner['image']).resolve().is_relative_to((fixture.root / 'runtime').resolve())
-                assert Path(owner['image']).name.lower() == 'khor.exe'
-                assert owner['sha256'] == cold.CONFIG['currentCliSHA256']
-                mode = 'current_private_keeper'
-            assert int((fixture.store / 'serve.pid').read_text()) == owner['pid']
-            assert fixture.process_parents().get(node['pid']) == owner['pid']
-            fixture.same(node)
-            fixture.same(owner, physical=mode == 'current_private_keeper')
+            image_id = selected['ready']['images']['server' if dedicated else 'cli']
+            if image_id != path.parent.name:
+                return None
+            socket.create_connection(('127.0.0.1',endpoint['ipc_port']),timeout=.25).close()
+            socket.create_connection(('127.0.0.1',fixture.port),timeout=.25).close()
+            foreground = []
+            for process,_ in fixture.keepers:
+                entry = fixture.owned[process.pid]
+                assert cold.birth(process._handle) == entry['birth']
+                current = fixture.identity(process.pid,physical=False)
+                assert current is None or current['birth'] == entry['birth']
+                assert current is not None or process.poll() is not None
+                foreground.append(dict(original=entry,current=current,exit=process.poll(),
+                    originalNativePopenHandleBirthVerified=True))
+            fixture.same(node);fixture.same(keeper)
+            assert fixture.process_parents().get(node['pid']) == keeper['pid']
+            assert int((fixture.store/'serve.pid').read_text()) == keeper['pid']
+            after = FAULT['original']['read_selection'](FAULT['original']['selection_path'](fixture))
+            assert after['ready'] == selected['ready'] and after['pending'] is None
             fixture.adopt(node)
-            fixture.adopt(owner)
-            return dict(node=node, owner=owner, ownerMode=mode,
-                        sourceVerifiedDedicatedNode=(node['sha256'] == cold.CONFIG['currentServerSHA256']
-                            and Path(node['image']).name.lower() == 'khor-server.exe'),
-                        recordedKeeperPid=owner['pid'], realPrivateIpcAndWebListening=True,
-                        originalKeeperSourceAtSpawn=cold.CONFIG['baselineSource'],
-                        originalKeeperPhysicalShaAtSpawn=cold.CONFIG['oldCliSHA256'],
-                        replacedNamedFileHashDoesNotRelabelOriginalExecutingProcess=True)
-        except (FileNotFoundError, KeyError, ValueError, ConnectionError, TimeoutError):
+            fixture.record('first_legacy_bootstrapped_roles_proved',resident=node,keeper=keeper,
+                originalForegroundEntries=foreground,selection=after,dedicated=dedicated,
+                independentlyAdoptedNewKeeperReservedByNativeBirthHandle=True,
+                noFakePopenOrForgedParentRelationship=True,noProcessStartedOrStoppedByObservation=True)
+            return node
+        except (FileNotFoundError,KeyError,ValueError,ConnectionError,TimeoutError):
             return None
-    return fixture.wait_for(ready, 'actual selected runtime after first native upgrade', 85)
+    return fixture.wait_for(ready,'actual durably selected runtime under the bootstrapped private keeper',85)
 
 
 def legacy_observation(fixture, entry, original_owner, original_node):
@@ -310,7 +311,7 @@ def native_case():
         keeper = fault.keeper
         fixture.same(keeper)
         assert keeper['sha256'] == cold.CONFIG['currentCliSHA256']
-        fallback = fixture.resident(cold.CONFIG['oldCliSHA256'], dedicated=False)
+        fallback = observe_bootstrapped_runtime(fixture,keeper,cold.CONFIG['oldCliSHA256'],False)
         assert fixture.process_parents()[fallback['pid']] == keeper['pid']
         assert (fallback['pid'],fallback['birth']) != (observed_fault['bootstrapNode']['pid'],observed_fault['bootstrapNode']['birth'])
         state_path = Path(observed_fault['originalFault']['selectionPath'])
@@ -349,7 +350,7 @@ def native_case():
         installed=candidate
         transaction('/i',candidate,'new-real-current-installation-after-first-failure',folder)
         installed_source(cold.CONFIG['packageBuildSource'],True,'first-legacy-real-retry')
-        restored=fixture.resident(cold.CONFIG['currentServerSHA256'],dedicated=True)
+        restored=observe_bootstrapped_runtime(fixture,keeper,cold.CONFIG['currentServerSHA256'],True)
         assert fixture.process_parents()[restored['pid']]==keeper['pid']
         assert (restored['pid'],restored['birth'])!=(inner['target']['pid'],inner['target']['birth'])
         fixture.same(keeper)
