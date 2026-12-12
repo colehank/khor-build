@@ -7,8 +7,8 @@ assert phase in ['materialized', 'after-frontend', 'after-verification']
 output = Path(os.environ['RUNNER_TEMP']) / 'mac-install-evidence'
 packet = Path(os.environ['RUNNER_TEMP']) / 'source-package'
 source = json.loads((packet / 'source.json').read_text())
-assert source['base_commit'] == 'cbfdf5bc003522459fa7cb1b563d3a1e065d4682'
-assert source['tree'] == '3125b79c1f77491d74ff0713c71a73295691f49e' and not source['dirty']
+assert source['base_commit'] == '442cf22ddf5361a6c9b430abff12799b75305fff'
+assert source['tree'] == '047695d0187c2aa317a33a411a555b4dd6170e6e' and not source['dirty']
 root = Path.cwd()
 git = lambda *args: subprocess.check_output(['git', *args], cwd=root)
 assert git('rev-parse', 'HEAD').decode().strip() == source['build_commit']
