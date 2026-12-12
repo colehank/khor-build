@@ -7,8 +7,8 @@ assert phase in ['materialized', 'after-frontend', 'after-verification']
 output = Path(os.environ['RUNNER_TEMP']) / 'mac-install-evidence'
 packet = Path(os.environ['RUNNER_TEMP']) / 'source-package'
 source = json.loads((packet / 'source.json').read_text())
-assert source['base_commit'] == 'f71f53dac274caaac0d76cc88567f0658bf4179e'
-assert source['tree'] == '8480ee962b92685c227353a59b4fc603e2c20a7a' and not source['dirty']
+assert source['base_commit'] == 'cbfdf5bc003522459fa7cb1b563d3a1e065d4682'
+assert source['tree'] == '3125b79c1f77491d74ff0713c71a73295691f49e' and not source['dirty']
 root = Path.cwd()
 git = lambda *args: subprocess.check_output(['git', *args], cwd=root)
 assert git('rev-parse', 'HEAD').decode().strip() == source['build_commit']
@@ -26,7 +26,7 @@ for row in git('ls-tree', '-rz', 'HEAD').split(b'\0'):
         assert kind == 'blob' and mode in ['100644', '100755']
         assert not Path(name).is_absolute() and '..' not in Path(name).parts
         entries[name] = (mode, oid)
-assert len(entries) == 3587
+assert len(entries) == 3588
 reader = subprocess.Popen(['git', 'cat-file', '--batch'], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 original, actual = {}, {}
 for name, (mode, oid) in entries.items():
