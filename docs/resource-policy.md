@@ -12,6 +12,11 @@ settings; they do not establish a kernel CPU or memory limit.
 | New M4 Mac | 4 | 6 GiB | 3 / 2 | sampled soft CPU/RSS supervisor |
 | Windows | 6 | 16 GiB | 4 / 2 | Job Object CPU hard cap and aggregate private-commit limit |
 
+The Linux `khor-linux-runtime` pool includes all three Linux workers; GitHub
+selects an available member and the root hook applies that member's own card.
+Generic Linux/frontend jobs keep the hosted Ubuntu 24.04 environment because
+the science machines run Ubuntu 20.04.
+
 Every host admits one heavy job. Linux's top-level `khorbuild.slice` and runner
 have CPUShares=128 and Nice=10. CPU shares give the build less weight under
 contention and allow it to consume idle cycles **up to its fixed quota**. Windows
@@ -68,11 +73,16 @@ I/O headroom; CPU idleness alone is insufficient.
 
 ## Evidence on 2026-12-18
 
-The new M4 completed actual `khor-runtime` compilation/tests and artifact relay:
-[Khor origin run](https://github.com/colehank/khor/actions/runs/50250713395)
-(attempt 11), [executor run](https://github.com/colehank/khor-build/actions/runs/50274266357).
+All five workers passed actual `khor-runtime` compilation/tests in the same
+[executor run](https://github.com/colehank/khor-build/actions/runs/50300958773).
+All five proof artifacts returned to the
+[Khor origin run](https://github.com/colehank/khor/actions/runs/50291129324)
+(attempt 5), whose result job also passed.
+
 Linux kernel probes established CPU limits, child inheritance, no cgroup writes
-and rejection of a second slot. Their first Actions build validation is pending.
-Windows reduced-cap tests established non-admin execution, descendant inheritance,
-96 MiB allocation rejection and about 0.51 CPU usage under a 0.5 CPU cap. Full
-runner registration and actual Windows build validation are pending.
+and rejection of a second slot. Windows reduced-cap probes established non-admin
+execution, descendant inheritance, blocked breakaway, 96 MiB allocation rejection
+and about 0.51 CPU usage under a 0.5 CPU cap. Windows additionally passed 2,000
+restricted-worker reads while SYSTEM replaced the resource snapshot. Snapshot
+sharing retries are bounded; persistent errors and stale reports still reject
+admission. The restricted service uses Git-bundled SSH for source transport.

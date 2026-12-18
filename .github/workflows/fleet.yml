@@ -55,7 +55,7 @@ jobs:
   quality:
     needs: admit
     if: needs.admit.outputs.kind == 'quality'
-    uses: colehank/khor/.github/workflows/quality.yml@infra/build-routing-20261218
+    uses: colehank/khor/.github/workflows/quality.yml@main
     with:
       source_sha: ${{ needs.admit.outputs.source_sha }}
       suite: ${{ needs.admit.outputs.suite }}
@@ -76,7 +76,7 @@ jobs:
       actions: write
     needs: admit
     if: needs.admit.outputs.kind == 'release'
-    uses: colehank/khor/.github/workflows/release.yml@infra/build-routing-20261218
+    uses: colehank/khor/.github/workflows/release.yml@main
     with:
       source_sha: ${{ needs.admit.outputs.source_sha }}
       source_ref: ${{ needs.admit.outputs.source_ref }}

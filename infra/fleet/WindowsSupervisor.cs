@@ -90,7 +90,7 @@ public static class WindowsSupervisor
     static Dictionary<string,object> Read(string path) {return Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(path));}
     static double Number(Dictionary<string,object> d,string key,double fallback) {return d.ContainsKey(key)?Convert.ToDouble(d[key]):fallback;}
     static void Atomic(string path,object data)
-    {Directory.CreateDirectory(Path.GetDirectoryName(path));string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temp,Json.Serialize(data),new UTF8Encoding(false));if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);}
+    {Directory.CreateDirectory(Path.GetDirectoryName(path));string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";File.WriteAllText(temp,Json.Serialize(data),new UTF8Encoding(false));try{for(int attempt=0;;attempt++){try{if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);break;}catch(IOException){if(attempt==19)throw;System.Threading.Thread.Sleep(25);}catch(UnauthorizedAccessException){if(attempt==19)throw;System.Threading.Thread.Sleep(25);}}}finally{if(File.Exists(temp))File.Delete(temp);}}
     static IntPtr EnvironmentBlock(Dictionary<string,string> env)
     {return Marshal.StringToHGlobalUni(String.Join("\0",env.OrderBy(k=>k.Key,StringComparer.OrdinalIgnoreCase).Select(k=>k.Key+"="+k.Value))+"\0\0");}
     static ulong DirectoryBytes(string path)
