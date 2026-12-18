@@ -49,8 +49,13 @@ The fleet entrypoint uses `workflow_dispatch` and verifies a signed request boun
 to the source revision, source run attempt and executor revision. The source
 bridge admits only owner-origin builds and same-repository owner PRs. Other
 legacy entrypoints retain their existing repository-write permission boundary.
-Production automatic routing is being finalized in Khor PR55; it is not enabled
-until its complete required Quality check and fleet validation pass.
+Production automatic routing is enabled for owner-origin Quality and unsigned
+release builds after Khor PR55 passed complete required Quality and merged.
+Runtime jobs use Turing as the primary Linux worker, the new M4 for macOS, and
+the isolated Windows worker. Hinton and Lecun remain constrained standbys;
+other Linux/frontend jobs and desktop UI checks retain hosted execution.
+[Production Quality verification](https://github.com/colehank/khor/actions/runs/50305331952)
+uses the same source tree as the merged Khor main.
 
 New private runners enforce owner-authorized source revisions at job admission;
 external PRs stay on GitHub-hosted machines. Build-repository fork workflow

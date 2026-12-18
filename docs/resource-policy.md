@@ -12,8 +12,11 @@ settings; they do not establish a kernel CPU or memory limit.
 | New M4 Mac | 4 | 6 GiB | 3 / 2 | sampled soft CPU/RSS supervisor |
 | Windows | 6 | 16 GiB | 4 / 2 | Job Object CPU hard cap and aggregate private-commit limit |
 
-The Linux `khor-linux-runtime` pool includes all three Linux workers; GitHub
-selects an available member and the root hook applies that member's own card.
+Production currently selects Turing (`khor-linux-turing`) for Linux runtime
+jobs so repeated builds reuse its warmed cache. Hinton and Lecun remain
+constrained standbys. The shared `khor-linux-runtime` label exists on all three
+but is not the current production selector; each host always retains its own
+root-enforced card.
 Generic Linux/frontend jobs keep the hosted Ubuntu 24.04 environment because
 the science machines run Ubuntu 20.04.
 
@@ -86,3 +89,15 @@ and about 0.51 CPU usage under a 0.5 CPU cap. Windows additionally passed 2,000
 restricted-worker reads while SYSTEM replaced the resource snapshot. Snapshot
 sharing retries are bounded; persistent errors and stale reports still reject
 admission. The restricted service uses Git-bundled SSH for source transport.
+
+Production Quality verification is recorded in the
+[Khor origin run](https://github.com/colehank/khor/actions/runs/50305331952).
+Linux and Windows use the USTC Rust distribution mirror after its Rust 1.95
+manifest checksum was compared with the official distribution. The other
+package mirrors retain their configured TLS/checksum validation.
+
+NFS small-file writeback made the first Linux runtime/update build slow; choosing
+Turing initially avoids repeatedly warming three separate caches. A bounded
+RAM temporary area is an optional proposal awaiting the owner's storage choice;
+no local disk volume or RAM mount has been created. Persistent work and caches
+remain on T1.
