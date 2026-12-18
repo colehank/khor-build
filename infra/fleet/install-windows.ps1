@@ -114,7 +114,7 @@ $policy.worker_command=@("$tools\runner-2.339.1\bin\Runner.Listener.exe",'run','
 $policy.external_storage_roots=@('C:\Program Files (x86)\Windows Kits\10','C:\Program Files (x86)\Microsoft Visual Studio\Installer');$policy.external_storage_overhead_bytes=1073741824
 $utf8=New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText("$root\config\policy.json",($policy|ConvertTo-Json -Depth 5),$utf8)
-$env:PATH='C:\Windows\System32;C:\Windows;C:\Program Files\Git\cmd'
+$env:PATH='C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Windows\System32\OpenSSH;C:\Program Files\Git\cmd'
 $dev='"'+$tools+'\vs2022\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64 >nul && set'
 $compileEnv=@{}
 foreach($line in (& cmd.exe /d /s /c $dev)){
@@ -130,7 +130,7 @@ foreach($pair in @(
  @('CARGO_BUILD_JOBS',[string]$policy.cargo_jobs),@('RUST_TEST_THREADS',[string]$policy.test_threads),@('RUSTUP_DIST_SERVER','https://rsproxy.cn'),@('RUSTUP_UPDATE_ROOT','https://rsproxy.cn/rustup'),
  @('RUNNER_TOOL_CACHE',"$volume\cache\toolcache"),@('AGENT_TOOLSDIRECTORY',"$volume\cache\toolcache"),
  @('npm_config_cache',"$volume\cache\npm"),@('npm_config_registry','https://registry.npmmirror.com'),@('PIP_CACHE_DIR',"$volume\cache\pip"),@('PIP_INDEX_URL','https://mirrors.aliyun.com/pypi/simple/'),
- @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.cmd"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.cmd"),@('GIT_TERMINAL_PROMPT','0')
+ @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.ps1"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.ps1"),@('GIT_TERMINAL_PROMPT','0')
 )){$compileEnv[$pair[0]]=$pair[1]}
 if(Test-Path "$root\config\github-source-key"){
  $keyAcl=New-Object Security.AccessControl.FileSecurity
