@@ -32,6 +32,11 @@ is not presented as a newly reset per-job measurement.
 
 ## Storage
 
+Linux keeps persistent work/caches on T1. Runtime image/lease test state uses
+local `/tmp` in the systemd PrivateTmp namespace: the runtime deliberately
+rejects network filesystems. Official pinned action bundles are staged once in
+root-owned read-only infrastructure storage to avoid repeated archive downloads.
+
 Linux uses a combined 1 TiB **sampled soft budget** on T1, with 64 GiB free on T1
 and 4 GiB root-infrastructure reserve. The export has root squash and no POSIX
 ACL support. The meter counts operator-readable files plus worker-private cache

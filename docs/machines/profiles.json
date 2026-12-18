@@ -28,7 +28,8 @@
       "machine": "turing",
       "limits_applied": true,
       "enforcement": "cgroup-v1 hard CPU/RAM including page cache; swap separate",
-      "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10"
+      "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10",
+      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS"
     },
     "hinton": {
       "role": "Linux 备用构建、公共资源生成和测试",
@@ -52,7 +53,8 @@
       "machine": "hinton",
       "limits_applied": true,
       "enforcement": "cgroup-v1 hard CPU/RAM including page cache; swap separate",
-      "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10"
+      "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10",
+      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS"
     },
     "lecun": {
       "role": "Linux 兼容性、已构建产物的稳定性和小规模测试",
@@ -76,7 +78,8 @@
       "machine": "lecun",
       "limits_applied": true,
       "enforcement": "cgroup-v1 hard CPU/RAM including page cache; swap separate",
-      "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10"
+      "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10",
+      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS"
     },
     "khor-build-mac": {
       "role": "macOS、iOS 平台构建和原生 UI 验收",
