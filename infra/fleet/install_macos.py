@@ -54,6 +54,13 @@ def main():
         path.mkdir(mode=mode, exist_ok=True)
         os.chown(path, 0, 0)
         path.chmod(mode)
+    cargo = ROOT / 'cache/cargo'
+    cargo.mkdir(mode=0o700, exist_ok=True)
+    os.chown(cargo, UID, UID)
+    mirrors = cargo / 'config.toml'
+    mirrors.write_text('[source.crates-io]\nreplace-with = "rsproxy-sparse"\n[source.rsproxy-sparse]\nregistry = "sparse+https://rsproxy.cn/index/"\n[net]\ngit-fetch-with-cli = true\n')
+    os.chown(mirrors, UID, UID)
+    mirrors.chmod(0o600)
     target = ROOT / 'config/policy.json'
     target.write_text(json.dumps(policy, indent=2) + '\n')
     target.chmod(0o644)

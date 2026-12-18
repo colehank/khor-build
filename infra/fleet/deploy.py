@@ -34,7 +34,7 @@ def main():
         if not args.policy:
             parser.error('--policy is required for a deployment')
         source = Path(__file__).resolve().parent
-        names = ['install.py', 'host.py', 'probe_linux.py', 'gate.py', 'admission.py', 'dispatcher-public-key.pem', 'job-started.sh', 'job-completed.sh']
+        names = ['install.py', 'host.py', 'network.py', 'probe_linux.py', 'gate.py', 'admission.py', 'dispatcher-public-key.pem', 'job-started.sh', 'job-completed.sh']
         request['files'] = {name: base64.b64encode((source / name).read_bytes()).decode() for name in names}
         request['files']['policy.json'] = base64.b64encode(args.policy.read_bytes()).decode()
     envelope = sign(request, args.key)

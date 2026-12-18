@@ -12,6 +12,7 @@ import urllib.request
 import secrets
 import sys as platform_sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from admission import BOT, OWNER, verify_ticket
 
 
@@ -133,7 +134,7 @@ def main():
         if ticket:
             import subprocess
             approved = verify_ticket(ticket, Path(__file__).parent / 'dispatcher-public-key.pem', os.environ['GITHUB_SHA'])
-            checked_out = subprocess.check_output(['git', '-C', os.environ['GITHUB_WORKSPACE'], 'rev-parse', 'HEAD'], text=True).strip()
+            checked_out = subprocess.check_output(['/usr/bin/git', '-C', os.environ['GITHUB_WORKSPACE'], 'rev-parse', 'HEAD'], text=True).strip()
             if checked_out != approved['source_sha']:
                 raise PermissionError('Completed job checked out a different product revision')
     receipt = {'machine': policy['machine'], 'run_id': run_id, 'attempt': attempt,

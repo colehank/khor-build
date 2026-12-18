@@ -50,6 +50,13 @@ def environment(policy):
               'CARGO_TARGET_DIR': str(ROOT / 'cache/targets'), 'npm_config_cache': str(ROOT / 'cache/npm'),
               'AGENT_TOOLSDIRECTORY': str(ROOT / 'cache/toolcache'), 'BUN_INSTALL_CACHE_DIR': str(ROOT / 'cache/bun'), 'RUNNER_TOOL_CACHE': str(ROOT / 'cache/toolcache'),
               'CARGO_BUILD_JOBS': str(policy['cargo_jobs']), 'RUST_TEST_THREADS': str(policy['test_threads']),
+              'RUSTUP_DIST_SERVER': 'https://rsproxy.cn', 'RUSTUP_UPDATE_ROOT': 'https://rsproxy.cn/rustup',
+              'npm_config_registry': 'https://registry.npmmirror.com',
+              'PIP_INDEX_URL': 'https://mirrors.aliyun.com/pypi/simple/',
+              'PIP_CACHE_DIR': str(ROOT / 'cache/pip'), 'PIP_DISABLE_PIP_VERSION_CHECK': '1',
+              'http_proxy': 'http://127.0.0.1:17890', 'https_proxy': 'http://127.0.0.1:17890',
+              'HTTP_PROXY': 'http://127.0.0.1:17890', 'HTTPS_PROXY': 'http://127.0.0.1:17890',
+              'no_proxy': 'localhost,127.0.0.1,::1', 'NO_PROXY': 'localhost,127.0.0.1,::1',
               'GIT_TERMINAL_PROMPT': '0', 'DEVELOPER_DIR': '/Applications/Xcode.app/Contents/Developer',
               'ACTIONS_RUNNER_HOOK_JOB_STARTED': '/opt/khor-build/current/job-started.sh',
               'ACTIONS_RUNNER_HOOK_JOB_COMPLETED': '/opt/khor-build/current/job-completed.sh'}

@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import sys
 import time
+from network import probe as network_probe
 
 CURRENT = Path('/opt/khor-build/current')
 CONTROL = Path('/var/lib/khor-build/control')
@@ -69,6 +70,7 @@ def probe(policy):
         # is established by the kernel files above; do not pretend a large
         # virtual allocation alone proves an RSS limit or a committed cap.
         evidence['memory_semantics'] = 'cgroup-v1 resident+page-cache hard cap; swap separate, no Windows-style committed-memory claim'
+        evidence['checks']['egress_recovery'] = network_probe(policy['machine'])
         evidence['passed'] = True
         output = CONTROL / ('probe-' + suffix + '.json')
         output.write_text(json.dumps(evidence, indent=2) + '\n')

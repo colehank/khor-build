@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import pwd
+from network import environment as network_environment, install as install_network
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--host', required=True)
@@ -17,6 +19,8 @@ root = Path('/opt/khor-build')
 config = Path('/etc/khor-build')
 bootstrap = json.loads((config / 'bootstrap.json').read_text())
 assert bootstrap['host'] == args.host
+operator = pwd.getpwuid(bootstrap['operator_uid']).pw_name
+subprocess.run(['/usr/sbin/usermod', '-a', '-G', 'khor-build', operator], check=True)
 state = subprocess.run(['/bin/systemctl', 'is-active', 'khor-build-runner.service'], capture_output=True)
 if state.returncode == 0:
     raise RuntimeError('Stop the idle runner explicitly before deploying a new policy')
@@ -67,7 +71,7 @@ ProtectHome=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 PrivateTmp=yes
-UMask=0077
+UMask=0007
 ReadWritePaths=/opt/khor-build/runner/_diag /var/lib/khor-build/home
 ReadWritePaths={nfs_root}
 CPUAccounting=yes
@@ -79,7 +83,7 @@ OOMPolicy=stop
 
 [Install]
 WantedBy=multi-user.target
-'''.format(nfs_root=policy['storage_root'], cpu=cpu, memory=memory)
+'''.format(nfs_root='/nfs/t1', cpu=cpu, memory=memory)
 Path('/etc/systemd/system/khor-build-runner.service').write_text(service)
 work = policy['storage_root'] + '/work/' + args.host
 cache = policy['storage_root'] + '/cache/hosts/' + args.host
@@ -90,13 +94,17 @@ values = {
     'RUSTUP_HOME': cache + '/rustup', 'CARGO_TARGET_DIR': policy['nfs_target_root'],
     'CARGO_BUILD_JOBS': str(policy['cargo_jobs']), 'RUST_TEST_THREADS': str(policy['test_threads']),
     'npm_config_cache': cache + '/npm', 'BUN_INSTALL_CACHE_DIR': cache + '/bun',
+    'PIP_CACHE_DIR': cache + '/pip',
+    'AGENT_TOOLSDIRECTORY': cache + '/toolcache', 'RUNNER_TOOL_CACHE': cache + '/toolcache',
     'ACTIONS_RUNNER_HOOK_JOB_STARTED': '/opt/khor-build/current/job-started.sh',
     'ACTIONS_RUNNER_HOOK_JOB_COMPLETED': '/opt/khor-build/current/job-completed.sh',
     'KHOR_POLICY_FILE': '/etc/khor-build/policy.json', 'KHOR_MACHINE': args.host,
     'GIT_TERMINAL_PROMPT': '0',
 }
+values.update(network_environment(args.host))
 (config / 'runner.env').write_text(''.join(key + '=' + value + '\n' for key, value in values.items()))
 (config / 'runner.env').chmod(0o644)
 subprocess.run(['/bin/systemctl', 'daemon-reload'], check=True)
+install_network(args.host, bootstrap['operator_uid'])
 print(json.dumps({'installed': args.host, 'cpu_quota': cpu, 'memory_limit_bytes': int(memory),
                   'runner_started': False, 'service': 'khor-build-runner.service'}))

@@ -27,7 +27,7 @@ def verify_ticket(ticket, public_key, executor_sha, now=None):
     with tempfile.TemporaryDirectory(prefix='khor-ticket-') as directory:
         sig = Path(directory) / 'signature'
         sig.write_bytes(unb64(signature))
-        result = subprocess.run(['openssl', 'dgst', '-sha256', '-verify', str(public_key),
+        result = subprocess.run(['/usr/bin/openssl', 'dgst', '-sha256', '-verify', str(public_key),
                                  '-signature', str(sig)], input=body, capture_output=True, timeout=10)
         if result.returncode:
             raise PermissionError('Build admission signature rejected')
