@@ -1,0 +1,41 @@
+name: Fleet control validation
+on:
+  push:
+    branches: [main, infra/fleet-constraints-20261218]
+    paths: ['infra/fleet/**', '.github/workflows/fleet-validate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Parse Python control files without executing installers
+        run: |
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for path in Path('infra/fleet').glob('*.py'):
+              ast.parse(path.read_text(), filename=str(path))
+          PY
+  powershell:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Parse Windows control files with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($path in Get-ChildItem infra/fleet -Filter '*.ps1') {
+            $tokens=$null
+            $errors=$null
+            [Management.Automation.Language.Parser]::ParseFile($path.FullName,[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
