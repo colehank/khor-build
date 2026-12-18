@@ -55,7 +55,9 @@ jobs:
   quality:
     needs: admit
     if: needs.admit.outputs.kind == 'quality'
-    uses: colehank/khor/.github/workflows/quality.yml@main
+    # Temporary immutable CI-only revision: validate the expanded runner inputs
+    # before the source PR merges, then return this reference to main.
+    uses: colehank/khor/.github/workflows/quality.yml@0baaef366b2485e8b82c56b887ce93752b2443fe
     with:
       source_sha: ${{ needs.admit.outputs.source_sha }}
       suite: ${{ needs.admit.outputs.suite }}
@@ -67,6 +69,8 @@ jobs:
       runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
       runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
       runtime_windows_runner: ${{ vars.KHOR_RUNTIME_WINDOWS_RUNNER || 'windows-2025' }}
+      native_macos_runner: ${{ vars.KHOR_NATIVE_MACOS_RUNNER || 'macos-26' }}
+      ui_macos_runner: ${{ vars.KHOR_UI_MACOS_RUNNER || 'macos-26' }}
   release:
     # The existing reusable DAG declares a distribution job. Its explicit
     # repository guard always skips that job here; executing workers retain
