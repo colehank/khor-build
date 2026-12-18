@@ -20,6 +20,9 @@ def ds(*args, check=True):
 def main():
     if os.geteuid() != 0 or sys.platform != 'darwin':
         raise PermissionError('Run on the M4 with sudo')
+    if subprocess.run(['/bin/launchctl', 'print', 'system/com.khor.build.runner'],
+                      capture_output=True).returncode == 0:
+        raise RuntimeError('Boot out the idle runner daemon before provisioning')
     release = Path(__file__).resolve().parent
     policy = json.loads((release / 'policy.json').read_text())
     assert policy['machine'] == 'khor-build-mac' and policy['heavy_slots'] == 1
@@ -46,6 +49,8 @@ def main():
         ds('-create', '/Users/' + ACCOUNT, 'AuthenticationAuthority', ';DisabledUser;')
     for name in ['work', 'cache', 'logs', 'artifacts', 'home', 'tmp']:
         path = ROOT / name
+        if path.is_symlink():
+            raise PermissionError('Managed directory must not be a symlink: ' + name)
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
         os.chown(path, UID, UID)
         path.chmod(0o700)
@@ -55,10 +60,14 @@ def main():
         os.chown(path, 0, 0)
         path.chmod(mode)
     cargo = ROOT / 'cache/cargo'
+    if cargo.is_symlink():
+        raise PermissionError('Cargo home must not be a symlink')
     cargo.mkdir(mode=0o700, exist_ok=True)
     os.chown(cargo, UID, UID)
     mirrors = cargo / 'config.toml'
-    mirrors.write_text('[source.crates-io]\nreplace-with = "rsproxy-sparse"\n[source.rsproxy-sparse]\nregistry = "sparse+https://rsproxy.cn/index/"\n[net]\ngit-fetch-with-cli = true\n')
+    staged = ROOT / 'control/cargo-config.new'
+    staged.write_text('[source.crates-io]\nreplace-with = "rsproxy-sparse"\n[source.rsproxy-sparse]\nregistry = "sparse+https://rsproxy.cn/index/"\n[net]\ngit-fetch-with-cli = true\n')
+    staged.replace(mirrors)
     os.chown(mirrors, UID, UID)
     mirrors.chmod(0o600)
     target = ROOT / 'config/policy.json'
@@ -80,7 +89,9 @@ def main():
     if not compatibility.is_symlink():
         compatibility.symlink_to(ROOT / 'cache/toolcache')
     git_config = ROOT / 'home/.gitconfig'
-    git_config.write_text('[http]\nversion = HTTP/1.1\nlowSpeedLimit = 1000\nlowSpeedTime = 60\n[remote "origin"]\npromisor = true\npartialclonefilter = blob:none\n[url "ssh://git@ssh.github.com:443/colehank/khor"]\ninsteadOf = https://github.com/colehank/khor\n')
+    staged = ROOT / 'control/git-config.new'
+    staged.write_text('[http]\nversion = HTTP/1.1\nlowSpeedLimit = 1000\nlowSpeedTime = 60\n[remote "origin"]\npromisor = true\npartialclonefilter = blob:none\n[url "ssh://git@ssh.github.com:443/colehank/khor"]\ninsteadOf = https://github.com/colehank/khor\n')
+    staged.replace(git_config)
     os.chown(git_config, UID, UID)
     git_config.chmod(0o600)
     keepalive = Path('/etc/ssh/sshd_config.d/90-khor-build-keepalive.conf')

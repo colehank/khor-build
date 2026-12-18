@@ -16,6 +16,7 @@ foreach($name in @('config','status','supervisor')){Protect (Join-Path $root $na
 & icacls.exe $root /grant ("*"+$sid+':RX')|Out-Null
 Protect $Release
 Protect $tools
+Protect (Join-Path $volume 'admin') $false
 $archives=@{
  'runner.zip'='F9DB00513C1FD98332B2A58C3A4DDC9598074E90F729F465C71A3057048EC54D'
  'python.zip'='06B07D3DF1DD2634C2B08005E5A768BDE4918EA0F36CD6BBA21AE19136C9174E'

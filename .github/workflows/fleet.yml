@@ -163,3 +163,43 @@ jobs:
           path: ${{ runner.temp }}/fleet-proof
           if-no-files-found: warn
           retention-days: 7
+  windows-probe:
+    needs: admit
+    if: needs.admit.outputs.kind == 'probe'
+    runs-on: khor-windows-x64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: colehank/khor
+          ref: ${{ needs.admit.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compile and test the immutable MSVC runtime inside the kernel job
+        shell: powershell
+        run: |
+          python3 --version
+          rustc --version
+          cargo test --locked -p khor-runtime --lib
+          if ($LASTEXITCODE) { throw 'Runtime tests failed' }
+      - name: Record source and kernel job enforcement
+        shell: powershell
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          $proof=Join-Path $env:RUNNER_TEMP 'fleet-proof'
+          New-Item -ItemType Directory $proof -Force | Out-Null
+          $actual=git rev-parse HEAD
+          if ($actual -ne $env:SOURCE_SHA) { throw 'Source revision mismatch' }
+          Copy-Item C:\ProgramData\KhorBuild\status\resource.json "$proof\resources.json"
+          Copy-Item C:\ProgramData\KhorBuild\config\policy.json "$proof\machine-card.json"
+          $actual | Set-Content "$proof\source-sha.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-build-proof
+          path: ${{ runner.temp }}/fleet-proof
+          if-no-files-found: warn
+          retention-days: 7
