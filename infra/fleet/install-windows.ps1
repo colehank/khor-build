@@ -79,6 +79,9 @@ foreach($pair in @(
  @('npm_config_cache',"$volume\cache\npm"),@('npm_config_registry','https://registry.npmmirror.com'),@('PIP_CACHE_DIR',"$volume\cache\pip"),@('PIP_INDEX_URL','https://mirrors.aliyun.com/pypi/simple/'),
  @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.cmd"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.cmd"),@('GIT_TERMINAL_PROMPT','0')
 )){$compileEnv[$pair[0]]=$pair[1]}
+if(Test-Path "$root\config\github-source-key"){
+ $compileEnv['GIT_SSH_COMMAND']='C:/Windows/System32/OpenSSH/ssh.exe -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$Release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL'
+}
 [IO.File]::WriteAllText("$root\config\worker-env.json",($compileEnv|ConvertTo-Json),$utf8)
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /target:exe /optimize+ /reference:System.Security.dll /reference:System.Web.Extensions.dll "/out:$root\supervisor\WindowsSupervisor.exe" "$Release\WindowsSupervisor.cs"
 if($LASTEXITCODE){throw 'Windows supervisor compilation failed'}
