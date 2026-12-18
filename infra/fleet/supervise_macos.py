@@ -1,10 +1,13 @@
 #!/usr/bin/python3 -S
-"""Root supervisor: one build UID, RSS/free-space guard, soft CPU throttling.
+"""Root supervisor: one UID, physical-footprint/pressure guard and soft CPU cap.
 
-Darwin offers no cgroup-style process-tree memory cap. RSS is a conservative sum
-including shared pages more than once; sampling and PID exits permit overshoot.
-These are explicitly soft limits, never advertised as kernel hard limits.
+RSS remains diagnostic: repeated shared mappings make it unsuitable as a
+CoreSimulator budget. Per-process kernel footprint is also a sampled sum, not
+unique whole-system physical memory. Critical host pressure is checked as well.
+No part of this supervisor is advertised as kernel memory isolation.
 """
+import ctypes
+import errno
 import fcntl
 import hashlib
 import json
@@ -18,6 +21,74 @@ import time
 
 ROOT = Path('/Users/Shared/KhorBuild')
 UID = 49920
+
+
+
+MEMORY_METRIC = 'phys_footprint_sum'
+
+
+class RusageInfoV0(ctypes.Structure):
+    # SDK sys/resource.h: RUSAGE_INFO_V0 has a 16-byte UUID and ten uint64s.
+    _fields_ = [('uuid', ctypes.c_uint8 * 16)] + [
+        (name, ctypes.c_uint64) for name in (
+            'user_time', 'system_time', 'pkg_idle_wkups', 'interrupt_wkups',
+            'pageins', 'wired_size', 'resident_size', 'phys_footprint',
+            'proc_start_abstime', 'proc_exit_abstime')]
+
+
+class DarwinMemory:
+    def __init__(self):
+        self.proc = ctypes.CDLL('/usr/lib/libproc.dylib', use_errno=True).proc_pid_rusage
+        self.proc.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+        self.proc.restype = ctypes.c_int
+        self.sysctl = ctypes.CDLL('/usr/lib/libSystem.B.dylib', use_errno=True).sysctlbyname
+        self.sysctl.argtypes = [ctypes.c_char_p, ctypes.c_void_p,
+                               ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p, ctypes.c_size_t]
+        self.sysctl.restype = ctypes.c_int
+
+    def footprint(self, pid):
+        value = RusageInfoV0()
+        if self.proc(pid, 0, ctypes.byref(value)):
+            error = ctypes.get_errno()
+            if error == errno.ESRCH:
+                return None  # Expected PID-exit race; never substitute zero for denial.
+            raise OSError(error, 'Cannot read kernel memory footprint for PID ' + str(pid))
+        return int(value.phys_footprint)
+
+    def pressure(self):
+        value = ctypes.c_int()
+        length = ctypes.c_size_t(ctypes.sizeof(value))
+        if self.sysctl(b'kern.memorystatus_vm_pressure_level', ctypes.byref(value),
+                       ctypes.byref(length), None, 0):
+            raise OSError(ctypes.get_errno(), 'Cannot read host memory pressure')
+        if length.value != ctypes.sizeof(value) or value.value not in (1, 2, 4):
+            raise RuntimeError('Unrecognized host memory pressure')
+        return value.value
+
+
+def memory_error(footprint, limit, pressure, critical_since, now):
+    if footprint > limit:
+        return 'Physical footprint budget exceeded', critical_since
+    if pressure == 4:
+        if critical_since is None:
+            critical_since = now
+        if now - critical_since >= 5:
+            return 'Critical host memory pressure persisted for five seconds', critical_since
+    else:
+        critical_since = None
+    return None, critical_since
+
+
+
+def sample_memory(live, meter):
+    measured = {}
+    footprint = 0
+    for pid, value in live.items():
+        usage = meter.footprint(pid)
+        if usage is not None:
+            measured[pid] = value
+            footprint += usage
+    return measured, footprint, meter.pressure()
 
 
 def processes():
@@ -92,6 +163,11 @@ def supervise(command, policy):
     previous = {}
     tokens = 0.0
     peak = 0
+    footprint_peak = 0
+    critical_since = None
+    meter = DarwinMemory()
+    if policy.get('memory_metric') != MEMORY_METRIC:
+        raise RuntimeError('Machine card must select the physical-footprint metric')
     policy_hash = hashlib.sha256((ROOT / 'config/policy.json').read_bytes()).hexdigest()
     child = subprocess.Popen(command, cwd=ROOT / 'home', env=environment(policy), preexec_fn=worker)
     last = time.monotonic()
@@ -104,7 +180,8 @@ def supervise(command, policy):
     signal.signal(signal.SIGINT, request_stop)
     try:
         while child.poll() is None and not stopping:
-            live = processes()
+            live, footprint, pressure = sample_memory(processes(), meter)
+            footprint_peak = max(footprint_peak, footprint)
             now = time.monotonic()
             used = sum(max(0, value['cpu'] - previous.get(pid, 0)) for pid, value in live.items())
             previous = {pid: value['cpu'] for pid, value in live.items()}
@@ -119,9 +196,11 @@ def supervise(command, policy):
             state = {'supervisor_pid': os.getpid(), 'child_pid': child.pid, 'uid': UID,
                      'policy_sha256': policy_hash, 'time': time.time(), 'rss_sum_bytes': rss,
                      'rss_sum_peak_bytes': peak, 'free_bytes': free, 'cpu_budget': policy['cpu_budget'],
+                     'phys_footprint_sum_bytes': footprint, 'phys_footprint_sum_peak_bytes': footprint_peak,
+                     'memory_metric': MEMORY_METRIC, 'host_memory_pressure': pressure,
                      'memory_limit_bytes': int(policy['memory_gib'] * 1024**3),
                      'cache_bytes': cache_bytes, 'cache_limit_bytes': cache_limit,
-                     'enforcement': 'sampled soft CPU/RSS guard; shared RSS counted repeatedly'}
+                     'enforcement': 'sampled soft CPU/physical-footprint guard plus sustained critical host pressure'}
             temporary = ROOT / 'status/resource.new'
             temporary.write_text(json.dumps(state))
             temporary.chmod(0o644)
@@ -129,8 +208,9 @@ def supervise(command, policy):
             if cache_bytes > cache_limit:
                 error = 'Persistent cache budget exceeded'
                 break
-            if rss > policy['memory_gib'] * 1024**3:
-                error = 'RSS budget exceeded'
+            error, critical_since = memory_error(footprint, policy['memory_gib'] * 1024**3,
+                                                   pressure, critical_since, now)
+            if error:
                 break
             if free < policy['disk_reserve_gib'] * 1024**3:
                 error = 'Free-space reserve reached'
@@ -151,6 +231,7 @@ def supervise(command, policy):
         send(processes(), signal.SIGKILL)
         child.wait(timeout=10)
     receipt = {'exit_code': child.returncode, 'error': error, 'rss_sum_peak_bytes': peak,
+               'phys_footprint_sum_peak_bytes': footprint_peak, 'memory_metric': MEMORY_METRIC,
                'stopped': stopping, 'time': time.time()}
     (ROOT / 'control/last-exit.json').write_text(json.dumps(receipt))
     print(json.dumps(receipt), flush=True)
