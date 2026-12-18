@@ -50,8 +50,29 @@ foreach($name in @('home','work','cache','logs','tmp')){New-Item -ItemType Direc
 $profile='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\'+$sid
 $workerHome=Join-Path $volume 'home'
 if((Get-LocalUser -Name $c.account).SID.Value -ne $sid){throw 'Build account identity changed'}
+if(-not(Test-Path $profile)){
+ if(-not('KhorProfileFactory' -as [type])){
+  Add-Type @'
+using System;using System.Text;using System.Runtime.InteropServices;
+public static class KhorProfileFactory{
+ [DllImport("userenv.dll",CharSet=CharSet.Unicode)]public static extern int CreateProfile(string sid,string name,StringBuilder path,uint capacity);
+}
+'@
+ }
+ $profileBuffer=New-Object Text.StringBuilder 260
+ $profileResult=[KhorProfileFactory]::CreateProfile($sid,$c.account,$profileBuffer,260)
+ if($profileResult){throw ('Windows profile initialization failed: '+$profileResult)}
+}
 if(Test-Path $profile){
  $old=(Get-ItemProperty $profile).ProfileImagePath
+ if($old -eq ('C:\Users\'+$c.account)){
+  # CreateProfile initializes the SID-specific hive and metadata. Move that
+  # data before the account's first service logon, rather than inventing a
+  # partially populated ProfileList registration.
+  & robocopy.exe $old $workerHome /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS|Out-Null
+  if($LASTEXITCODE -gt 7){throw 'Cannot stage the initialized profile on E:'}
+  $old=$workerHome
+ }
  if($old -and $old -ne $workerHome){
   if($old -ne 'C:\Users\TEMP'){throw 'Unexpected worker profile; preserve and inspect'}
   # Only the isolated build account's failed temporary-profile registration is
@@ -112,6 +133,9 @@ foreach($pair in @(
  @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.cmd"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.cmd"),@('GIT_TERMINAL_PROMPT','0')
 )){$compileEnv[$pair[0]]=$pair[1]}
 if(Test-Path "$root\config\github-source-key"){
+ $keyAcl=New-Object Security.AccessControl.FileSecurity
+ $keyAcl.SetSecurityDescriptorSddlForm('O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;'+$sid+')')
+ Set-Acl "$root\config\github-source-key" $keyAcl
  $compileEnv['GIT_SSH_COMMAND']='C:/Windows/System32/OpenSSH/ssh.exe -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$Release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL'
 }
 [IO.File]::WriteAllText("$root\config\worker-env.json",($compileEnv|ConvertTo-Json),$utf8)

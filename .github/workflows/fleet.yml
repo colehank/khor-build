@@ -66,6 +66,7 @@ jobs:
       frontend_runner: ${{ vars.KHOR_FRONTEND_RUNNER || 'ubuntu-24.04' }}
       runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
       runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
+      runtime_windows_runner: ${{ vars.KHOR_RUNTIME_WINDOWS_RUNNER || 'windows-2025' }}
   release:
     # The existing reusable DAG declares a distribution job. Its explicit
     # repository guard always skips that job here; executing workers retain
@@ -86,6 +87,7 @@ jobs:
       frontend_runner: ${{ vars.KHOR_FRONTEND_RUNNER || 'ubuntu-24.04' }}
       runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
       runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
+      runtime_windows_runner: ${{ vars.KHOR_RUNTIME_WINDOWS_RUNNER || 'windows-2025' }}
   probe:
     needs: admit
     if: needs.admit.outputs.kind == 'probe'

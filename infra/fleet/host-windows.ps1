@@ -31,6 +31,13 @@ switch($Action){
   if(Is-Running){throw 'Stop the idle runner before provisioning'}
   $envPath="$root\config\worker-env.json"
   $environment=Get-Content $envPath -Raw -Encoding UTF8|ConvertFrom-Json
+  if($Request.reconfigure){
+   $backup=Join-Path $volume ('admin\runner-identity-'+[Guid]::NewGuid().ToString('N'))
+   New-Item -ItemType Directory $backup|Out-Null
+   foreach($name in @('.runner','.credentials','.credentials_rsaparams','.env','.path')){
+    if(Test-Path "$runner\$name"){Move-Item "$runner\$name" $backup}
+   }
+  }
   if($Request.source_key){
    [IO.File]::WriteAllText("$root\config\github-source-key",$Request.source_key,$utf8)
    $environment|Add-Member -Force NoteProperty GIT_SSH_COMMAND ('C:/Windows/System32/OpenSSH/ssh.exe -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL')
@@ -45,7 +52,7 @@ switch($Action){
     if($LASTEXITCODE){throw 'Cannot prepare registration directory'}
     $environment|Add-Member -Force NoteProperty ACTIONS_RUNNER_INPUT_TOKEN $Request.token
     [IO.File]::WriteAllText($envPath,($environment|ConvertTo-Json),$utf8)
-    Bounded @("$runner\bin\Runner.Listener.exe",'configure','--unattended','--url','https://github.com/colehank/khor-build','--name','khor-fleet-win','--labels','khor-fleet,khor-windows-x64','--no-default-labels','--disableupdate','--work',"$volume\work")
+    Bounded @("$runner\bin\Runner.Listener.exe",'configure','--unattended','--replace','--url','https://github.com/colehank/khor-build','--name','khor-fleet-win','--labels','khor-fleet,khor-windows-x64','--no-default-labels','--disableupdate','--work',"$volume\work")
    }
   }finally{
    $environment.PSObject.Properties.Remove('ACTIONS_RUNNER_INPUT_TOKEN')

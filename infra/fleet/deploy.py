@@ -27,12 +27,17 @@ def main():
     parser.add_argument('action', choices=['deploy', 'probe', 'verify', 'register', 'start', 'stop'])
     parser.add_argument('--token-stdin', action='store_true')
     parser.add_argument('--source-key', type=Path)
+    parser.add_argument('--reconfigure', action='store_true')
     parser.add_argument('--check-proxy', action='store_true')
     parser.add_argument('--policy', type=Path)
     parser.add_argument('--key', type=Path, default=Path.home() / '.ssh/id_ed25519_khor_runner_deploy')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     request = {'host': args.host, 'action': args.action, 'issued_at': time.time(), 'nonce': secrets.token_hex(16)}
+    if args.reconfigure:
+        if args.host != 'khor-build-win' or args.action != 'register':
+            parser.error('--reconfigure is limited to isolated Windows runner registration')
+        request['reconfigure'] = True
     if args.check_proxy:
         request['check_proxy'] = True
     if args.source_key:
