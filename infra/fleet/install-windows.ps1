@@ -57,7 +57,17 @@ if(Test-Path $profile){
   # Only the isolated build account's failed temporary-profile registration is
   # repaired. Preserve the receipt and never delete the shared TEMP directory.
   Get-ItemProperty $profile|ConvertTo-Json -Depth 5|Set-Content ("$root\control\profile-before-repair-"+[Guid]::NewGuid().ToString('N')+'.json')
-  if(Test-Path ('Registry::HKEY_USERS\'+$sid)){& reg.exe unload ('HKU\'+$sid)|Out-Null;if($LASTEXITCODE){throw 'Build profile is still in use'}}
+  $hive=[Microsoft.Win32.Registry]::Users.OpenSubKey($sid)
+  if($hive){
+   $hive.Close();$hive=$null
+   # Registry-provider handles can survive an earlier failed provisioning
+   # attempt in this long-lived controller. Release them before native unload.
+   [GC]::Collect();[GC]::WaitForPendingFinalizers()
+   $savedPreference=$ErrorActionPreference;$ErrorActionPreference='Continue'
+   $unloadOutput=& reg.exe unload ('HKU\'+$sid) 2>&1|Out-String;$unloadCode=$LASTEXITCODE
+   $ErrorActionPreference=$savedPreference
+   if($unloadCode){throw ('Build profile is still in use; unload exit '+$unloadCode)}
+  }
  }
 }
 if(-not(Test-Path "$workerHome\NTUSER.DAT")){
