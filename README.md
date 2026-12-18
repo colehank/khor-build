@@ -10,21 +10,23 @@ are public. Keep credentials and user state out of them.
 | Machine | Current state | Intended role |
 | --- | --- | --- |
 | Existing z13/macserver | Registered legacy runner `khor-mac-mini-m4`, labels `khor-mac-mini`, `khor-dev` | Existing Mac development and native acceptance |
-| Turing, Hinton, Lecun | Shared T1 storage prepared; new runners not registered | Linux x64 builds and tests |
-| New rented Mac (z9) | Connection prepared; new runner not registered | macOS ARM64 and iOS development |
-| Friend's Windows machine | Connection prepared; new runner not registered | Windows x64 builds and installation checks |
+| Turing, Hinton, Lecun | Registered with kernel resource caps; first Actions build validation pending | Linux x64 builds and tests |
+| New rented Mac (z9) | Registered; actual M4 runtime build and artifact relay passed | macOS ARM64 runtime builds |
+| Friend's Windows machine | Registered isolated service account; kernel probes passed; actual build pending | Windows x64 headless builds |
 | GitHub-hosted machines | Available through explicit workflow routing | Intel Mac, ARM Linux, clean-environment checks and external PR validation |
 
 The existing Mac runner is a different machine from the new rented Mac. Its
 paths, service configuration and admission guard are unchanged. See the
 [legacy Mac instructions](docs/legacy-macserver.md) before operating that runner.
-This cleanup does not install runners or migrate existing jobs to the five new
-machines.
+The new fleet has independent accounts, services and host-slot locks. See
+[resource enforcement](docs/resource-policy.md) and the [machine cards](docs/machines/profiles.json).
+Desktop UI acceptance remains on an appropriate interactive/hosted executor.
 
 ## Supported workflow entrypoints
 
 | Workflow | Purpose |
 | --- | --- |
+| [`fleet.yml`](.github/workflows/fleet.yml) | Verify signed source requests, execute the reusable Quality/unsigned release DAG, and return build artifacts |
 | [`development.yml`](.github/workflows/development.yml) | Prepare source-only snapshots and run the existing development driver |
 | [`native.yml`](.github/workflows/native.yml) | Pinned-source native acceptance on the legacy Mac |
 | [`agent-integration.yml`](.github/workflows/agent-integration.yml) | Agent protocol and backend checks on hosted machines |
@@ -43,17 +45,19 @@ One-off diagnostics and artifact-transfer workflows are indexed in
 
 ## Dispatch and source handling
 
-The retained workflows use `workflow_dispatch`. Their present GitHub permission
-boundary is repository write access; they do not yet enforce an owner-only
-allowlist. Public product PRs do not automatically dispatch this repository.
+The fleet entrypoint uses `workflow_dispatch` and verifies a signed request bound
+to the source revision, source run attempt and executor revision. The source
+bridge admits only owner-origin builds and same-repository owner PRs. Other
+legacy entrypoints retain their existing repository-write permission boundary.
+Production automatic routing is being finalized in Khor PR55; it is not enabled
+until its complete required Quality check and fleet validation pass.
 
-The agreed policy for the new runner deployment is to allow only owner-authorized
-source revisions on self-hosted machines and keep external PR execution on
-GitHub-hosted machines. Enforce that policy, including fork-workflow approvals,
-before enabling the new runners. An author check in PR-editable YAML alone is
-not the policy boundary. This cleanup does not claim that deployment is complete.
+New private runners enforce owner-authorized source revisions at job admission;
+external PRs stay on GitHub-hosted machines. Build-repository fork workflow
+approval is configured for all outside collaborators. An author check in
+PR-editable YAML alone is not the policy boundary.
 
-Source-only inputs use a parentless commit whose complete source tree is below
+Legacy source snapshot inputs use a parentless commit whose complete source tree is below
 `source/`. The hosted preparation step validates its identity and materializes a
 separate checkout. Source workflow files therefore do not become control
 workflows, and checkout credentials are not forwarded to the worker.
