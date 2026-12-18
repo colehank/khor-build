@@ -118,7 +118,7 @@ def main():
     temporary.symlink_to(release)
     temporary.replace(active)
     service = {'Label': 'com.khor.build.runner', 'RunAtLoad': True, 'KeepAlive': True,
-               'ThrottleInterval': 15, 'ProcessType': 'Background', 'Umask': 0o077,
+               'ThrottleInterval': 15, 'ProcessType': 'Interactive', 'Umask': 0o077,
                'ProgramArguments': ['/usr/bin/python3', '-S', '/opt/khor-build/current/supervise_macos.py'],
                'StandardOutPath': str(ROOT / 'control/supervisor.stdout.log'),
                'StandardErrorPath': str(ROOT / 'control/supervisor.stderr.log')}

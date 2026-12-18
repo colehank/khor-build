@@ -106,7 +106,7 @@
       "limits_applied": true,
       "storage_root": "/Users/Shared/KhorBuild",
       "work_root": "/Users/Shared/KhorBuild/work",
-      "enforcement": "sampled soft CPU/kernel physical-footprint guard; sustained critical host pressure; nice10",
+      "enforcement": "sampled soft CPU/kernel physical-footprint guard; sustained critical host pressure; normal priority",
       "build_proof": "https://github.com/colehank/khor-build/actions/runs/50300958773",
       "origin_proof": "https://github.com/colehank/khor/actions/runs/50291129324",
       "memory_metric": "phys_footprint_sum"
