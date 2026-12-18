@@ -116,7 +116,7 @@ def send(pids, sig):
 def environment(policy):
     values = {'HOME': str(ROOT / 'home'), 'USER': 'khor-build', 'LOGNAME': 'khor-build',
               'PATH': str(ROOT / 'tools/bin') + ':' + str(ROOT / 'cache/cargo/bin') + ':/usr/bin:/bin:/usr/sbin:/sbin',
-              'LANG': 'en_US.UTF-8', 'TMPDIR': str(ROOT / 'tmp'),
+              'LANG': 'en_US.UTF-8', 'SHELL': '/bin/zsh', 'TMPDIR': str(ROOT / 'tmp'),
               'CARGO_HOME': str(ROOT / 'cache/cargo'), 'RUSTUP_HOME': str(ROOT / 'cache/rustup'),
               'CARGO_TARGET_DIR': str(ROOT / 'cache/targets'), 'npm_config_cache': str(ROOT / 'cache/npm'),
               'AGENT_TOOLSDIRECTORY': str(ROOT / 'cache/toolcache'), 'BUN_INSTALL_CACHE_DIR': str(ROOT / 'cache/bun'), 'RUNNER_TOOL_CACHE': str(ROOT / 'cache/toolcache'),
