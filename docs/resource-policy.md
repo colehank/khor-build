@@ -24,7 +24,8 @@ Every host admits one heavy job. Linux's top-level `khorbuild.slice` and runner
 have CPUShares=128 and Nice=10. CPU shares give the build less weight under
 contention and allow it to consume idle cycles **up to its fixed quota**. Windows
 uses a below-normal job priority and a CPU rate derived from its logical CPU
-count. Mac workers have nice=10 and sampled throttling. These mechanisms do not
+count. The dedicated Mac uses normal priority and an Interactive launchd process class,
+with sampled CPU throttling. These mechanisms do not
 increase the hard/soft ceiling when a host becomes idle.
 
 The rented M4 is dedicated to Actions. The owner approved full use of its 10

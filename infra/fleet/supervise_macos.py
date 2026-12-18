@@ -147,7 +147,7 @@ def supervise(command, policy):
         os.setgroups([])
         os.setgid(UID)
         os.setuid(UID)
-        os.nice(10)
+        os.nice(int(policy.get('nice', 0)))
     cache_limit = int(policy['cache_gib'] * 1024**3)
     cache_bytes = directory_bytes(ROOT / 'cache')
     if cache_bytes > cache_limit:
