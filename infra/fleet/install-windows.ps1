@@ -49,10 +49,32 @@ if((Get-Item "$sdk\x64").Target -ne "$tools\python"){throw 'Unexpected Python ca
 foreach($name in @('home','work','cache','logs','tmp')){New-Item -ItemType Directory (Join-Path $volume $name) -Force|Out-Null}
 $profile='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\'+$sid
 $workerHome=Join-Path $volume 'home'
-if(Test-Path $profile){$old=(Get-ItemProperty $profile).ProfileImagePath;if($old -and $old -ne $workerHome){throw 'Unexpected worker profile'}}
+if((Get-LocalUser -Name $c.account).SID.Value -ne $sid){throw 'Build account identity changed'}
+if(Test-Path $profile){
+ $old=(Get-ItemProperty $profile).ProfileImagePath
+ if($old -and $old -ne $workerHome){
+  if($old -ne 'C:\Users\TEMP'){throw 'Unexpected worker profile; preserve and inspect'}
+  # Only the isolated build account's failed temporary-profile registration is
+  # repaired. Preserve the receipt and never delete the shared TEMP directory.
+  Get-ItemProperty $profile|ConvertTo-Json -Depth 5|Set-Content ("$root\control\profile-before-repair-"+[Guid]::NewGuid().ToString('N')+'.json')
+  if(Test-Path ('Registry::HKEY_USERS\'+$sid)){& reg.exe unload ('HKU\'+$sid)|Out-Null;if($LASTEXITCODE){throw 'Build profile is still in use'}}
+ }
+}
+if(-not(Test-Path "$workerHome\NTUSER.DAT")){
+ Copy-Item 'C:\Users\Default\NTUSER.DAT' "$workerHome\NTUSER.DAT"
+ & icacls.exe "$workerHome\NTUSER.DAT" /grant ("*"+$sid+':F')|Out-Null
+ if($LASTEXITCODE){throw 'Cannot initialize the managed worker hive'}
+}
+if((Get-Item "$workerHome\NTUSER.DAT" -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Worker hive must not be a reparse point'}
+if(Test-Path ($profile+'.bak')){
+ $backup=(Get-ItemProperty ($profile+'.bak')).ProfileImagePath
+ if($backup -ne $workerHome){throw 'Unexpected backup profile; preserve and inspect'}
+ Get-ItemProperty ($profile+'.bak')|ConvertTo-Json -Depth 5|Set-Content ("$root\control\profile-backup-"+[Guid]::NewGuid().ToString('N')+'.json')
+ Remove-Item ($profile+'.bak') -Recurse
+}
 New-Item $profile -Force|Out-Null
 New-ItemProperty $profile ProfileImagePath -PropertyType ExpandString -Value $workerHome -Force|Out-Null
-foreach($name in @('State','Flags')){New-ItemProperty $profile $name -PropertyType DWord -Value 0 -Force|Out-Null}
+foreach($name in @('State','Flags','RefCount')){New-ItemProperty $profile $name -PropertyType DWord -Value 0 -Force|Out-Null}
 $policy=@{}
 foreach($property in (Get-Content "$Release\policy.json" -Raw -Encoding UTF8|ConvertFrom-Json).PSObject.Properties){$policy[$property.Name]=$property.Value}
 if($policy.machine -ne 'khor-build-win' -or $policy.heavy_slots -ne 1 -or $policy.cpu_budget -le 0 -or $policy.memory_gib -le 0 -or $policy.storage_root -ne $volume -or $policy.managed_total_limit_bytes -ne 120000000000){throw 'Invalid signed Windows machine card'}
