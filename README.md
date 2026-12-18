@@ -53,7 +53,10 @@ Production automatic routing is enabled for owner-origin Quality and unsigned
 release builds after Khor PR55 passed complete required Quality and merged.
 Runtime jobs use Turing as the primary Linux worker, the new M4 for macOS, and
 the isolated Windows worker. Hinton and Lecun remain constrained standbys;
-other Linux/frontend jobs and desktop UI checks retain hosted execution.
+other Linux/frontend jobs retain hosted execution. Native Mac icon, updates/WebKit
+and session checks now select the M4; iOS simulator UI is undergoing acceptance
+on the same isolated worker after successful supervised boot and screenshot
+probes. Windows desktop UI remains hosted.
 [Production Quality verification](https://github.com/colehank/khor/actions/runs/50305331952)
 uses the same source tree as the merged Khor main.
 
