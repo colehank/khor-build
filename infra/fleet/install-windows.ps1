@@ -133,7 +133,7 @@ if(-not $compileEnv['VCToolsInstallDir']){throw 'MSVC environment was not initia
 $compileEnv['PATH']="$tools\python;$tools\python\Scripts;$volume\cache\cargo\bin;"+$compileEnv['PATH']
 foreach($pair in @(
  @('CARGO_HOME',"$volume\cache\cargo"),@('RUSTUP_HOME',"$volume\cache\rustup"),@('CARGO_TARGET_DIR',"$volume\cache\targets"),
- @('CARGO_BUILD_JOBS',[string]$policy.cargo_jobs),@('RUST_TEST_THREADS',[string]$policy.test_threads),@('RUSTUP_DIST_SERVER','https://rsproxy.cn'),@('RUSTUP_UPDATE_ROOT','https://rsproxy.cn/rustup'),
+ @('CARGO_BUILD_JOBS',[string]$policy.cargo_jobs),@('RUST_TEST_THREADS',[string]$policy.test_threads),@('RUSTUP_DIST_SERVER','https://mirrors.ustc.edu.cn/rust-static'),@('RUSTUP_UPDATE_ROOT','https://rsproxy.cn/rustup'),
  @('RUNNER_TOOL_CACHE',"$volume\cache\toolcache"),@('AGENT_TOOLSDIRECTORY',"$volume\cache\toolcache"),
  @('PSExecutionPolicyPreference','RemoteSigned'),
  @('npm_config_cache',"$volume\cache\npm"),@('npm_config_registry','https://registry.npmmirror.com'),@('PIP_CACHE_DIR',"$volume\cache\pip"),@('PIP_INDEX_URL','https://mirrors.aliyun.com/pypi/simple/'),
