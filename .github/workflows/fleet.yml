@@ -67,6 +67,12 @@ jobs:
       runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
       runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
   release:
+    # The existing reusable DAG declares a distribution job. Its explicit
+    # repository guard always skips that job here; executing workers retain
+    # the reusable workflow's contents:read default and get no signing secrets.
+    permissions:
+      contents: write
+      actions: write
     needs: admit
     if: needs.admit.outputs.kind == 'release'
     uses: colehank/khor/.github/workflows/release.yml@infra/build-routing-20261218

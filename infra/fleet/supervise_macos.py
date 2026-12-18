@@ -59,6 +59,10 @@ def environment(policy):
     return values
 
 
+def directory_bytes(path):
+    return int(subprocess.check_output(['/usr/bin/du', '-sk', str(path)], text=True).split()[0]) * 1024
+
+
 def supervise(command, policy):
     def worker():
         os.setsid()
@@ -66,6 +70,18 @@ def supervise(command, policy):
         os.setgid(UID)
         os.setuid(UID)
         os.nice(10)
+    cache_limit = int(policy['cache_gib'] * 1024**3)
+    cache_bytes = directory_bytes(ROOT / 'cache')
+    if cache_bytes > cache_limit:
+        target = ROOT / 'cache/targets'
+        if target.is_symlink():
+            target.unlink()
+        elif target.is_dir():
+            shutil.rmtree(target)
+        cache_bytes = directory_bytes(ROOT / 'cache')
+        if cache_bytes > cache_limit:
+            raise RuntimeError('Persistent cache exceeds the machine card after disposable targets were evicted')
+    last_storage_check = time.monotonic()
     previous = {}
     tokens = 0.0
     peak = 0
@@ -90,15 +106,22 @@ def supervise(command, policy):
             rss = sum(value['rss'] for value in live.values())
             peak = max(peak, rss)
             free = shutil.disk_usage(ROOT).free
+            if now - last_storage_check >= 60:
+                cache_bytes = directory_bytes(ROOT / 'cache')
+                last_storage_check = now
             state = {'supervisor_pid': os.getpid(), 'child_pid': child.pid, 'uid': UID,
                      'policy_sha256': policy_hash, 'time': time.time(), 'rss_sum_bytes': rss,
                      'rss_sum_peak_bytes': peak, 'free_bytes': free, 'cpu_budget': policy['cpu_budget'],
                      'memory_limit_bytes': int(policy['memory_gib'] * 1024**3),
+                     'cache_bytes': cache_bytes, 'cache_limit_bytes': cache_limit,
                      'enforcement': 'sampled soft CPU/RSS guard; shared RSS counted repeatedly'}
             temporary = ROOT / 'status/resource.new'
             temporary.write_text(json.dumps(state))
             temporary.chmod(0o644)
             temporary.replace(ROOT / 'status/resource.json')
+            if cache_bytes > cache_limit:
+                error = 'Persistent cache budget exceeded'
+                break
             if rss > policy['memory_gib'] * 1024**3:
                 error = 'RSS budget exceeded'
                 break
