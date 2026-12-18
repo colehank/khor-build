@@ -118,7 +118,9 @@ $policy.worker_command=@("$tools\runner-2.339.1\bin\Runner.Listener.exe",'run','
 $policy.external_storage_roots=@('C:\Program Files (x86)\Windows Kits\10','C:\Program Files (x86)\Microsoft Visual Studio\Installer');$policy.external_storage_overhead_bytes=1073741824
 $utf8=New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText("$root\config\policy.json",($policy|ConvertTo-Json -Depth 5),$utf8)
-$env:PATH='C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Windows\System32\OpenSSH;C:\Program Files\Git\cmd'
+# Composite actions such as rust-toolchain require Git Bash. Keep usr\bin out
+# of the compiler PATH so its link.exe cannot shadow the MSVC linker.
+$env:PATH='C:\Program Files\Git\bin;C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Windows\System32\OpenSSH;C:\Program Files\Git\cmd'
 $dev='"'+$tools+'\vs2022\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64 >nul && set'
 $compileEnv=@{}
 foreach($line in (& cmd.exe /d /s /c $dev)){
