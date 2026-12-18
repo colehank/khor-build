@@ -131,6 +131,12 @@ def environment(policy):
               'GIT_SSH_COMMAND': '/usr/bin/ssh -F /dev/null -i /Users/Shared/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/opt/khor-build/current/github-known-hosts -o GlobalKnownHostsFile=/dev/null',
               'ACTIONS_RUNNER_HOOK_JOB_STARTED': '/opt/khor-build/current/job-started.sh',
               'ACTIONS_RUNNER_HOOK_JOB_COMPLETED': '/opt/khor-build/current/job-completed.sh'}
+    # The Mac's direct route to Actions OAuth/acquirejob and codeload stalls.
+    # Existing Root-controlled Turing SSH reverse tunnel -> TLS CONNECT proxy.
+    proxy = 'http://127.0.0.1:17890'
+    bypass = 'localhost,127.0.0.1,::1,.rsproxy.cn,.npmmirror.com,.aliyun.com,.ustc.edu.cn'
+    values.update(HTTP_PROXY=proxy, HTTPS_PROXY=proxy, http_proxy=proxy, https_proxy=proxy,
+                  NO_PROXY=bypass, no_proxy=bypass)
     for key, value in os.environ.items():
         if key.startswith('ACTIONS_RUNNER_INPUT_'):
             values[key] = value
