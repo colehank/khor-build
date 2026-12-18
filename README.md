@@ -1,79 +1,68 @@
-# Khor build worker
+# Khor build control
 
-Public control repository for the rented Mac mini development runner and GitHub-hosted development checks.
-The owner made this repository public on 2026-11-13 to restore standard hosted Actions builds.
-Source snapshots, retained snapshot bundles, Actions logs, and artifacts are public; only repository collaborators can manually dispatch workflows.
-The default branch carries build-control scripts. Do not store signing credentials, model credentials, or cluster access here.
-Public Khor pull requests cannot submit jobs here. Workflows are manually dispatched by repository collaborators.
+Public build and validation workflows for [Khor](https://github.com/colehank/khor).
+Product code stays in the product repository; this repository contains build
+drivers and workflow definitions. Logs, artifacts and uploaded source snapshots
+are public. Keep credentials and user state out of them.
 
-The runner executes as z13. Its host is not a release trust boundary.
-Production releases and signing are rebuilt on GitHub-hosted runners without importing this worker’s compiled caches.
+## Runner status
 
-`worker-smoke.yml` verifies scheduling, the scoped toolchain, and the build admission guard.
-It does not compile or publish the Khor product.
+| Machine | Current state | Intended role |
+| --- | --- | --- |
+| Existing z13/macserver | Registered legacy runner `khor-mac-mini-m4`, labels `khor-mac-mini`, `khor-dev` | Existing Mac development and native acceptance |
+| Turing, Hinton, Lecun | Shared T1 storage prepared; new runners not registered | Linux x64 builds and tests |
+| New rented Mac (z9) | Connection prepared; new runner not registered | macOS ARM64 and iOS development |
+| Friend's Windows machine | Connection prepared; new runner not registered | Windows x64 builds and installation checks |
+| GitHub-hosted machines | Available through explicit workflow routing | Intel Mac, ARM Linux, clean-environment checks and external PR validation |
 
-Mac service: `com.khor.github-runner.macmini`, backed by the official runner `runsvc.sh` entry point.
-Build root: `/Users/z13/khor-builder`; run heavy commands via `bin/run-build`.
+The existing Mac runner is a different machine from the new rented Mac. Its
+paths, service configuration and admission guard are unchanged. See the
+[legacy Mac instructions](docs/legacy-macserver.md) before operating that runner.
+This cleanup does not install runners or migrate existing jobs to the five new
+machines.
 
-## Registered worker
+## Supported workflow entrypoints
 
-- Runner: `khor-mac-mini-m4` (repository runner ID 2).
-- Labels: `khor-mac-mini`, `khor-dev`; no default routing labels.
-- Installer: official ARM64 runner 2.338.2, SHA256 `25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388`.
-- Provisioning source: `infra/register_runner.py`, identical to the helper used for this registration.
-- Live validation: [Actions smoke](https://github.com/colehank/khor-build/actions/runs/41707655972), successful on runner ID 2.
+| Workflow | Purpose |
+| --- | --- |
+| [`development.yml`](.github/workflows/development.yml) | Prepare source-only snapshots and run the existing development driver |
+| [`native.yml`](.github/workflows/native.yml) | Pinned-source native acceptance on the legacy Mac |
+| [`agent-integration.yml`](.github/workflows/agent-integration.yml) | Agent protocol and backend checks on hosted machines |
+| [`source-format.yml`](.github/workflows/source-format.yml) | Format bounded source edits without a product build |
+| [`developer-lab.yml`](.github/workflows/developer-lab.yml) | Developer Lab build and verification |
+| [`developer-lab-local.yml`](.github/workflows/developer-lab-local.yml) | Verify the local Lab builder in a hosted environment |
+| [`lab-preview.yml`](.github/workflows/lab-preview.yml) | Static Lab preview and browser checks |
+| [`browser-regression.yml`](.github/workflows/browser-regression.yml) | Pinned-source browser regression checks |
+| [`worker-smoke.yml`](.github/workflows/worker-smoke.yml) | Legacy runner toolchain and admission-guard smoke check |
+| [`worker-storage.yml`](.github/workflows/worker-storage.yml) | Inspect the legacy worker's owned cache |
 
-Run the smoke check from a trusted machine with repository access:
+Workflow filenames remain stable for existing callers. The native entrypoint
+still uses `scripts/webkit-loopback.swift`; that shared helper is retained.
+One-off diagnostics and artifact-transfer workflows are indexed in
+[the retirement record](docs/retired-workflows.md), with recovery instructions.
 
-```sh
-gh workflow run worker-smoke.yml --repo colehank/khor-build
-```
+## Dispatch and source handling
 
-Inspect the service with `sudo launchctl print system/com.khor.github-runner.macmini`.
-After checking that no job is running, stop it with `sudo launchctl bootout system/com.khor.github-runner.macmini`.
-Start it with `sudo launchctl bootstrap system /Library/LaunchDaemons/com.khor.github-runner.macmini.plist`.
+The retained workflows use `workflow_dispatch`. Their present GitHub permission
+boundary is repository write access; they do not yet enforce an owner-only
+allowlist. Public product PRs do not automatically dispatch this repository.
 
-The service runs as z13 and does not depend on an SSH login remaining connected.
-It is configured to launch when the operating system starts; a full machine reboot has not been tested.
-The existing public Khor quality and release workflows have not been migrated to this runner.
+The agreed policy for the new runner deployment is to allow only owner-authorized
+source revisions on self-hosted machines and keep external PR execution on
+GitHub-hosted machines. Enforce that policy, including fork-workflow approvals,
+before enabling the new runners. An author check in PR-editable YAML alone is
+not the policy boundary. This cleanup does not claim that deployment is complete.
 
-## Source-only local development
+Source-only inputs use a parentless commit whose complete source tree is below
+`source/`. The hosted preparation step validates its identity and materializes a
+separate checkout. Source workflow files therefore do not become control
+workflows, and checkout credentials are not forwarded to the worker.
 
-`development.yml` accepts a parentless snapshot pushed by the source repository's
-`scripts/dev.py`. All source lives below `source/` in that temporary commit:
-its `.github/workflows` cannot become workflows of this control repository.
-The hosted preparation job checks the snapshot metadata and materializes its
-exact source tree as a separate Git checkout. Only control-repository drivers
-are sent to the Mac worker; checkout credentials are never forwarded.
+Keep receipts binding the requested source, source tree, transport snapshot and
+materialized build commit. Retire a temporary snapshot branch only after its
+request has finished and its current SHA still matches the receipt. Never delete
+an input used by an active or queued run. Existing source/Lab artifacts retain
+their configured three-day lifetime; evidence retains its seven-day lifetime.
 
-Tasks:
-
-- `fast`: hosted Rust format and portable script checks; Mac generated bindings,
-  GUI unit/types/design/mobile static checks and Agent unit/types checks.
-- `native`: the existing full Mac native acceptance driver.
-- `lab`: a standalone, ad-hoc signed `KhorLab.zip` for native device acceptance.
-  Its launcher and compiled Tauri identifier isolate it from the production app.
-
-Source preparation can run independently; all Mac development and existing native
-jobs still share `mac-mini-worker` and the machine's `run-build` admission guard.
-Never treat a cancelled pending job as tested. Dependency stamps include both
-manifests and Node/npm versions; the Cargo target remains incremental and shared.
-
-`dev-evidence/source.json` binds the public/local base commit, source tree,
-transport snapshot and materialized build commit. `task.log` retains failure output.
-`dev-lab/source.json` also hashes the archive. These receipts describe development
-provenance, **not a release attestation**: the rented host remains untrusted.
-
-Development jobs use macOS application resource policies via `/usr/sbin/taskpolicy`;
-browser checks also clear inherited background I/O and timer latency tiers for
-their own process. The runner daemon itself stays in the Background class.
-This avoids launchd coalescing short browser timers while preserving the shared
-build slot, memory/disk admission checks and idle daemon policy. No timing
-assertions or product timeouts are relaxed (see `man launchd.plist` and
-`man taskpolicy`).
-
-Each completed request retires only its own matching `dev-snapshots/<request_id>`
-branch. Source/Lab artifacts expire after 3 days; evidence after 7 days.
-An interrupted dispatch can leave a source branch; compare the local request
-receipt and active runs before retiring it. Public Khor PRs still cannot dispatch
-these jobs, and signed shipping remains on trusted GitHub-hosted machines.
+Production signing and releases stay on their existing trusted GitHub-hosted
+path. Development-worker caches and receipts are not release attestations.
