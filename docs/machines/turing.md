@@ -1,6 +1,8 @@
 # turing
 
-CPU/内存硬限制、低CPU权重和T1软预算守护已部署；真实Actions构建验证待完成。
+CPU/内存硬限制、低CPU权重和T1软预算守护已部署；真实Actions编译、测试和产物上传通过。
+
+[构建记录](https://github.com/colehank/khor-build/actions/runs/50296619369)（该轮三台Linux成功，Windows检出失败；Windows已在后续轮次通过）。
 
 | 硬件 | 观测 |
 | --- | --- |

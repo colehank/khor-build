@@ -10,9 +10,9 @@ are public. Keep credentials and user state out of them.
 | Machine | Current state | Intended role |
 | --- | --- | --- |
 | Existing z13/macserver | Registered legacy runner `khor-mac-mini-m4`, labels `khor-mac-mini`, `khor-dev` | Existing Mac development and native acceptance |
-| Turing, Hinton, Lecun | Registered with kernel resource caps; first Actions build validation pending | Linux x64 builds and tests |
+| Turing, Hinton, Lecun | Kernel resource caps and actual Actions runtime compilation/tests passed | Linux x64 builds and tests |
 | New rented Mac (z9) | Registered; actual M4 runtime build and artifact relay passed | macOS ARM64 runtime builds |
-| Friend's Windows machine | Registered isolated service account; kernel probes passed; actual build pending | Windows x64 headless builds |
+| Friend's Windows machine | Isolated service account; kernel probes and actual Actions runtime build passed | Windows x64 headless builds |
 | GitHub-hosted machines | Available through explicit workflow routing | Intel Mac, ARM Linux, clean-environment checks and external PR validation |
 
 The existing Mac runner is a different machine from the new rented Mac. Its

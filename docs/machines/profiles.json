@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "status": "enforcement_deployed_actual_fleet_build_validation_pending",
+  "status": "actual_build_proven_production_routing_pending",
   "cpu_unit": "logical_cpu_time_equivalent",
   "memory_unit": "GiB",
   "gpu_reserved_for_builds": 0,
@@ -16,7 +16,7 @@
       "artifacts_gib": 8,
       "disk_reserve_gib": 64,
       "peak_extra_gib": 24,
-      "admission": "已注册在线，资源硬限制、低CPU权重与T1共享软预算守护已部署；实际Actions构建验收待完成。",
+      "admission": "内核资源约束、低CPU权重及T1软预算守护已部署，真实Actions编译、测试和产物上传通过。",
       "cache_expansion_gib": 128,
       "storage_root": "/nfs/t1/userhome/zzl-zgh/khor-build",
       "shared_storage_budget_ref": "shared_storage.shared_soft_budget_bytes",
@@ -29,7 +29,8 @@
       "limits_applied": true,
       "enforcement": "cgroup-v1 hard CPU/RAM including page cache; swap separate",
       "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10",
-      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS"
+      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS",
+      "build_proof": "https://github.com/colehank/khor-build/actions/runs/50296619369"
     },
     "hinton": {
       "role": "Linux 备用构建、公共资源生成和测试",
@@ -42,7 +43,7 @@
       "artifacts_gib": 8,
       "disk_reserve_gib": 48,
       "peak_extra_gib": 24,
-      "admission": "已注册在线，资源硬限制、低CPU权重与T1共享软预算守护已部署；实际Actions构建验收待完成。",
+      "admission": "内核资源约束、低CPU权重及T1软预算守护已部署，真实Actions编译、测试和产物上传通过。",
       "storage_root": "/nfs/t1/userhome/zzl-zgh/khor-build",
       "shared_storage_budget_ref": "shared_storage.shared_soft_budget_bytes",
       "cache_gib_scope": "optional local hot cache; not an additional NFS allocation",
@@ -54,7 +55,8 @@
       "limits_applied": true,
       "enforcement": "cgroup-v1 hard CPU/RAM including page cache; swap separate",
       "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10",
-      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS"
+      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS",
+      "build_proof": "https://github.com/colehank/khor-build/actions/runs/50296619369"
     },
     "lecun": {
       "role": "Linux 兼容性、已构建产物的稳定性和小规模测试",
@@ -67,7 +69,7 @@
       "artifacts_gib": 4,
       "disk_reserve_gib": 32,
       "peak_extra_gib": 12,
-      "admission": "已注册在线，资源硬限制、低CPU权重与T1共享软预算守护已部署；实际Actions构建验收待完成。",
+      "admission": "内核资源约束、低CPU权重及T1软预算守护已部署，真实Actions编译、测试和产物上传通过。",
       "storage_root": "/nfs/t1/userhome/zzl-zgh/khor-build",
       "shared_storage_budget_ref": "shared_storage.shared_soft_budget_bytes",
       "cache_gib_scope": "optional local hot cache; not an additional NFS allocation",
@@ -79,7 +81,8 @@
       "limits_applied": true,
       "enforcement": "cgroup-v1 hard CPU/RAM including page cache; swap separate",
       "cpu_scheduling": "top-level khorbuild.slice CPUShares128 and Nice10",
-      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS"
+      "test_tmp": "local /tmp in systemd PrivateTmp; runtime image/lease tests reject NFS",
+      "build_proof": "https://github.com/colehank/khor-build/actions/runs/50296619369"
     },
     "khor-build-mac": {
       "role": "macOS、iOS 平台构建和原生 UI 验收",
@@ -111,7 +114,7 @@
       "artifacts_gib": 8,
       "disk_reserve_gib": 128,
       "peak_extra_gib": 24,
-      "admission": "专用非管理员账户已注册。E盘完整用户配置、CPU/内存/后代继承/禁止逃逸验证通过，真实Actions构建验收待完成。总管理预算120000000000字节，监测式总预算加固定VHD容量。",
+      "admission": "专用非管理员账户KhorBuildWorker及E盘完整用户配置已验证。内核CPU/内存/后代继承/禁止逃逸验证和真实Actions编译、测试、产物上传通过。总管理预算120000000000字节。",
       "managed_total_limit_gib": 111.75870895385742,
       "persistent_total_gib": 80,
       "storage_root": "E:\\KhorBuild\\volume",
@@ -125,7 +128,8 @@
       "work_root": "E:\\KhorBuild\\volume\\work",
       "home_root": "E:\\KhorBuild\\volume\\home",
       "account": "KhorBuildWorker",
-      "enforcement": "Windows Job Object hard CPU/private-commit; below-normal priority"
+      "enforcement": "Windows Job Object hard CPU/private-commit; below-normal priority",
+      "build_proof": "https://github.com/colehank/khor-build/actions/runs/50298442895"
     }
   },
   "shared_storage": {
