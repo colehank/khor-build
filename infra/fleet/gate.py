@@ -74,11 +74,23 @@ def linux_limits():
             'cpu_cgroup': str(cpu), 'cpu_shares': int((cpu / 'cpu.shares').read_text(encoding='utf-8'))}
 
 
+def read_windows_state(path):
+    # Windows may deny an open briefly while SYSTEM replaces the snapshot.
+    # Keep the freshness/identity checks below; persistent denial still fails.
+    for attempt in range(20):
+        try:
+            return json.loads(path.read_text(encoding='utf-8'))
+        except (PermissionError, FileNotFoundError):
+            if attempt == 19:
+                raise
+            time.sleep(0.025)
+
+
 def windows_limits(policy, policy_path):
     import ctypes
     from ctypes import wintypes as w
     import subprocess
-    state = json.loads(Path(r'C:\ProgramData\KhorBuild\status\resource.json').read_text(encoding='utf-8'))
+    state = read_windows_state(Path(r'C:\ProgramData\KhorBuild\status\resource.json'))
     if not 0 <= time.time() - state['time'] <= 5:
         raise PermissionError('Stale Windows supervisor')
     if state['policy_sha256'] != hashlib.sha256(policy_path.read_bytes()).hexdigest():
