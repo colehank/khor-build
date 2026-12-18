@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory=$true)][string]$BuildSshPublicKey
 )
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Security
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -24,6 +25,9 @@ if ((Get-Volume -DriveLetter E).FileSystem -ne 'NTFS') { throw 'The selected E: 
 if ((Get-Volume -DriveLetter E).SizeRemaining -lt 260GB) { throw 'E: does not meet the storage admission reserve' }
 if ((Test-Path $root) -and -not (Test-Path (Join-Path $root 'bootstrap.json'))) {
     throw 'KhorBuild root already exists without our receipt; preserve and inspect it'
+}
+if ((Test-Path $diskRoot) -and -not (Test-Path (Join-Path $root 'bootstrap.json'))) {
+    throw 'E:\KhorBuild already exists without our receipt; preserve and inspect it'
 }
 if (Get-LocalUser -Name $account -ErrorAction SilentlyContinue) {
     if (-not (Test-Path (Join-Path $root 'bootstrap.json'))) { throw 'Existing account was not created by this installer' }
@@ -46,9 +50,9 @@ foreach ($directory in @($root,$control,$requests,$responses,$diskRoot)) {
 $utf8 = New-Object Text.UTF8Encoding($false)
 $operatorSid = $identity.User.Value
 function Protect-Root([string]$Path) {
-    & icacls.exe $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Cannot protect $Path" }
-    & icacls.exe $Path /setowner '*S-1-5-18' | Out-Null
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    Set-Acl -LiteralPath $Path -AclObject $acl
 }
 Protect-Root $root
 foreach ($directory in @($control,$requests,$responses)) { Protect-Root $directory }
@@ -61,6 +65,7 @@ if ($password) {
 }
 if (-not (Test-Path $disk)) {
     New-Item -ItemType Directory -Path $volume -Force | Out-Null
+    if (@(Get-ChildItem -LiteralPath $volume -Force).Count) { throw 'The managed mount directory must be empty before disk creation' }
     # 110000 MiB = 115343360000 bytes. Dynamic allocation avoids occupying it upfront.
     # The remaining space below the user's 120000000000-byte budget covers VHDX
     # metadata and the small protected controller, which are monitored separately.
@@ -75,13 +80,19 @@ if (-not (Test-Path $disk)) {
     [IO.File]::WriteAllText((Join-Path $control 'diskpart-create.log'),$diskOutput,$utf8)
     if ($LASTEXITCODE -ne 0) { throw 'DiskPart failed; see the protected diskpart-create.log' }
 }
-if (-not (Test-Path (Join-Path $volume '$Recycle.Bin')) -and -not (Get-Volume | Where-Object {$_.FileSystemLabel -eq 'KhorBuild'})) {
-    throw 'The managed KhorBuild volume is not attached; no runner will be enabled'
+$mounted = Get-Volume -FilePath ($volume+'\') -ErrorAction Stop
+if ($mounted.FileSystem -ne 'NTFS' -or $mounted.FileSystemLabel -ne 'KhorBuild' -or
+    $mounted.UniqueId -eq (Get-Volume -DriveLetter E).UniqueId -or
+    $mounted.Size -gt 115343360000 -or $mounted.Size -lt 110000000000) {
+    throw 'The mount is not the expected managed virtual volume; no runner will be enabled'
 }
+Protect-Root $volume
 foreach ($name in @('home','work','cache','tools','logs','tmp')) {
     $directory = Join-Path $volume $name
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    Protect-Root $directory
     & icacls.exe $directory /grant "*${sid}:(OI)(CI)M" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Cannot grant worker access to $directory" }
 }
 Protect-Root $diskRoot
 & icacls.exe $diskRoot /grant "*${sid}:RX" | Out-Null
@@ -110,4 +121,5 @@ if ($existingKeys -notmatch [regex]::Escape($keyBody)) {
 & icacls.exe $adminKeys /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
 Set-Service -Name sshd -StartupType Automatic
 Start-Service -Name sshd
-[ordered]@{bootstrap_complete=$true;host='khor-build-win';account=$account;administrator=$false;workspace=$volume;virtual_capacity_bytes=115343360000;managed_limit_bytes=120000000000;runner_started=$false}|ConvertTo-Json
+$hostKey = & $sshKeygen -lf 'C:\ProgramData\ssh\ssh_host_ed25519_key.pub'
+[ordered]@{ssh_host_key=$hostKey;controller_state=(Get-ScheduledTask -TaskName 'KhorBuild-Control').State.ToString();bootstrap_complete=$true;host='khor-build-win';account=$account;administrator=$false;workspace=$volume;virtual_capacity_bytes=115343360000;managed_limit_bytes=120000000000;runner_started=$false}|ConvertTo-Json
