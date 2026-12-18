@@ -141,7 +141,9 @@ if(Test-Path "$root\config\github-source-key"){
  $keyAcl=New-Object Security.AccessControl.FileSecurity
  $keyAcl.SetSecurityDescriptorSddlForm('O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;'+$sid+')')
  Set-Acl "$root\config\github-source-key" $keyAcl
- $compileEnv['GIT_SSH_COMMAND']='C:/Windows/System32/OpenSSH/ssh.exe -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$Release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL'
+ # Git's SSH also runs with the service token's stripped privileges; native
+ # Windows OpenSSH exits 255 before emitting output with that token.
+ $compileEnv['GIT_SSH_COMMAND']='"C:/Program Files/Git/usr/bin/ssh.exe" -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$Release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL'
 }
 [IO.File]::WriteAllText("$root\config\worker-env.json",($compileEnv|ConvertTo-Json),$utf8)
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /target:exe /optimize+ /reference:System.Security.dll /reference:System.Web.Extensions.dll "/out:$root\supervisor\WindowsSupervisor.exe" "$Release\WindowsSupervisor.cs"

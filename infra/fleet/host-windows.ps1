@@ -40,7 +40,7 @@ switch($Action){
   }
   if($Request.source_key){
    [IO.File]::WriteAllText("$root\config\github-source-key",$Request.source_key,$utf8)
-   $environment|Add-Member -Force NoteProperty GIT_SSH_COMMAND ('C:/Windows/System32/OpenSSH/ssh.exe -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL')
+   $environment|Add-Member -Force NoteProperty GIT_SSH_COMMAND ('"C:/Program Files/Git/usr/bin/ssh.exe" -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL')
    [IO.File]::WriteAllText("$root\config\ssh-empty.conf",'',$utf8)
   }
   try {
