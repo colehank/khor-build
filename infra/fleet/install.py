@@ -24,7 +24,8 @@ if state.returncode == 0:
 (config / 'policy.json').chmod(0o644)
 current = root / 'current'
 temporary = root / 'current.new'
-temporary.unlink(missing_ok=True) if hasattr(temporary, 'unlink') and temporary.exists() else None
+if temporary.is_symlink() or temporary.exists():
+    temporary.unlink()
 temporary.symlink_to(args.release)
 temporary.replace(current)
 home = Path('/var/lib/khor-build/home')

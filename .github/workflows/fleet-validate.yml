@@ -22,6 +22,8 @@ jobs:
           for path in Path('infra/fleet').glob('*.py'):
               ast.parse(path.read_text(), filename=str(path))
           PY
+      - name: Check owner admission, signature tampering and replay rejection
+        run: python3 -m unittest discover -s infra/fleet -p 'test_*.py' -v
   powershell:
     runs-on: windows-2025
     timeout-minutes: 5
