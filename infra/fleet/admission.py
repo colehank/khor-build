@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 import time
+import sys
 
 OWNER = 72941250
 BOT = 370603957
@@ -27,7 +28,8 @@ def verify_ticket(ticket, public_key, executor_sha, now=None):
     with tempfile.TemporaryDirectory(prefix='khor-ticket-') as directory:
         sig = Path(directory) / 'signature'
         sig.write_bytes(unb64(signature))
-        result = subprocess.run(['openssl', 'dgst', '-sha256', '-verify', str(public_key),
+        openssl = r'C:\Program Files\Git\usr\bin\openssl.exe' if sys.platform == 'win32' else '/usr/bin/openssl'
+        result = subprocess.run([openssl, 'dgst', '-sha256', '-verify', str(public_key),
                                  '-signature', str(sig)], input=body, capture_output=True, timeout=10)
         if result.returncode:
             raise PermissionError('Build admission signature rejected')

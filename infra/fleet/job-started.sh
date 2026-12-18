@@ -1,2 +1,3 @@
 #!/bin/sh
-exec /usr/bin/python3 -S /opt/khor-build/current/gate.py start
+unset PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE LD_PRELOAD LD_LIBRARY_PATH DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH
+exec /usr/bin/python3 -I -S /opt/khor-build/current/gate.py start
