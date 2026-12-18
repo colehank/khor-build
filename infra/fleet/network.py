@@ -58,9 +58,17 @@ def environment(host):
 
 def install(host, operator_uid):
     if host == 'turing':
+        from egress_dns import refresh
+        refresh()
         # A separate loopback-only Squid instance uses Turing's working direct
         # egress. Leave the existing Squid ACLs and Clash routing untouched.
         Path('/etc/khor-build/egress-squid.conf').write_text('''http_port 127.0.0.1:17891
+hosts_file /etc/khor-build/egress-hosts
+dns_v4_first on
+connect_timeout 10 seconds
+forward_timeout 30 seconds
+negative_dns_ttl 15 seconds
+positive_dns_ttl 2 minutes
 visible_hostname khor-turing-egress
 pid_filename none
 access_log none
@@ -88,6 +96,7 @@ StartLimitIntervalSec=0
 User=proxy
 Group=proxy
 ExecStart=/usr/sbin/squid -N -f /etc/khor-build/egress-squid.conf -n khorbuildegress
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
@@ -104,11 +113,33 @@ WantedBy=multi-user.target
         subprocess.run(['/usr/sbin/squid', '-k', 'parse', '-f', '/etc/khor-build/egress-squid.conf', '-n', 'khorbuildegress'], check=True, capture_output=True)
         subprocess.run(['/bin/systemctl', 'daemon-reload'], check=True)
         subprocess.run(['/bin/systemctl', 'enable', '--now', 'khor-build-egress.service'], check=True)
+        subprocess.run(['/bin/systemctl', 'reload', 'khor-build-egress.service'], check=True)
+        Path('/etc/systemd/system/khor-build-github-route.service').write_text('''[Unit]
+Description=Refresh verified official GitHub address for the build proxy
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -S /opt/khor-build/current/egress_dns.py
+TimeoutStartSec=90
+Nice=19
+''')
+        Path('/etc/systemd/system/khor-build-github-route.timer').write_text('''[Unit]
+Description=Refresh build-only GitHub routing
+[Timer]
+OnBootSec=30
+OnUnitInactiveSec=10min
+[Install]
+WantedBy=timers.target
+''')
+        subprocess.run(['/bin/systemctl', 'daemon-reload'], check=True)
+        subprocess.run(['/bin/systemctl', 'enable', '--now', 'khor-build-github-route.timer'], check=True)
         user = pwd.getpwuid(operator_uid)
         home = Path(user.pw_dir)
         keys = home / '.ssh/khor-build-cluster'
         binary = home / 'khor-build/cache/downloads/runner-2.339.1/iroh-ssh.linux'
-        Path('/etc/systemd/system/khor-build-mac-egress.service').write_text('''[Unit]
+        mac_unit = Path('/etc/systemd/system/khor-build-mac-egress.service')
+        previous_mac_unit = mac_unit.read_text() if mac_unit.exists() else ''
+        mac_unit.write_text('''[Unit]
 Description=Khor Mac egress over authenticated iroh SSH
 After=network-online.target remote-fs.target khor-build-egress.service
 Wants=network-online.target khor-build-egress.service
@@ -116,7 +147,7 @@ StartLimitIntervalSec=0
 [Service]
 User={user}
 WorkingDirectory=/
-ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=25 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o UserKnownHostsFile={keys}/known_hosts -i {keys}/id_ed25519 -o "ProxyCommand={binary} proxy %%h:%%p" -R 127.0.0.1:17890:127.0.0.1:17891 z9@3d19499022b2398e38e308a054647520183c95b6b3486cece556df04a730de3e
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=25 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o UserKnownHostsFile={keys}/known_hosts -i {keys}/id_ed25519 -o "ProxyCommand={binary} proxy %%h:%%p" -R 127.0.0.1:17890:127.0.0.1:17891 -R 127.0.0.1:17443:ssh.github.com:443 z9@3d19499022b2398e38e308a054647520183c95b6b3486cece556df04a730de3e
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
@@ -132,6 +163,8 @@ WantedBy=multi-user.target
 '''.format(user=user.pw_name, keys=keys, binary=binary))
         subprocess.run(['/bin/systemctl', 'daemon-reload'], check=True)
         subprocess.run(['/bin/systemctl', 'enable', '--now', 'khor-build-mac-egress.service'], check=True)
+        if previous_mac_unit != mac_unit.read_text():
+            subprocess.run(['/bin/systemctl', 'restart', 'khor-build-mac-egress.service'], check=True)
         return
     user = pwd.getpwuid(operator_uid)
     keys = Path(user.pw_dir) / '.ssh/khor-build-cluster'
@@ -146,7 +179,7 @@ StartLimitIntervalSec=0
 [Service]
 User={user}
 WorkingDirectory=/
-ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o UserKnownHostsFile={keys}/known_hosts -i {keys}/id_ed25519 -L 127.0.0.1:17890:127.0.0.1:17891 {user}@192.168.10.103
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o UserKnownHostsFile={keys}/known_hosts -i {keys}/id_ed25519 -L 127.0.0.1:17890:127.0.0.1:17891 -L 127.0.0.1:17443:ssh.github.com:443 {user}@192.168.10.103
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes

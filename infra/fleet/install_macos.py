@@ -72,6 +72,21 @@ def main():
         (bin_dir / 'rustup').chmod(0o755)
         for tool in ['cargo', 'rustc', 'rustfmt', 'cargo-fmt', 'cargo-clippy', 'clippy-driver', 'rustdoc']:
             (bin_dir / tool).symlink_to('rustup')
+    # Pinned setup-python forcibly selects this path on every Darwin runner.
+    compatibility = Path('/Users/runner/hostedtoolcache')
+    compatibility.parent.mkdir(mode=0o755, exist_ok=True)
+    if compatibility.exists() and not (compatibility.is_symlink() and compatibility.resolve() == ROOT / 'cache/toolcache'):
+        raise RuntimeError('Existing hostedtoolcache must be inspected before adding the alias')
+    if not compatibility.is_symlink():
+        compatibility.symlink_to(ROOT / 'cache/toolcache')
+    git_config = ROOT / 'home/.gitconfig'
+    git_config.write_text('[http]\nversion = HTTP/1.1\nlowSpeedLimit = 1000\nlowSpeedTime = 60\n[remote "origin"]\npromisor = true\npartialclonefilter = blob:none\n[url "ssh://git@ssh.github.com:443/colehank/khor"]\ninsteadOf = https://github.com/colehank/khor\n')
+    os.chown(git_config, UID, UID)
+    git_config.chmod(0o600)
+    keepalive = Path('/etc/ssh/sshd_config.d/90-khor-build-keepalive.conf')
+    keepalive.write_text('Match User z9\n    ClientAliveInterval 15\n    ClientAliveCountMax 3\nMatch all\n')
+    keepalive.chmod(0o644)
+    subprocess.run(['/usr/sbin/sshd', '-t'], check=True)
     active = Path('/opt/khor-build/current')
     temporary = active.with_name('current.new')
     if temporary.exists() or temporary.is_symlink():

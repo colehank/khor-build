@@ -54,10 +54,10 @@ def environment(policy):
               'npm_config_registry': 'https://registry.npmmirror.com',
               'PIP_INDEX_URL': 'https://mirrors.aliyun.com/pypi/simple/',
               'PIP_CACHE_DIR': str(ROOT / 'cache/pip'), 'PIP_DISABLE_PIP_VERSION_CHECK': '1',
-              'http_proxy': 'http://127.0.0.1:17890', 'https_proxy': 'http://127.0.0.1:17890',
-              'HTTP_PROXY': 'http://127.0.0.1:17890', 'HTTPS_PROXY': 'http://127.0.0.1:17890',
-              'no_proxy': 'localhost,127.0.0.1,::1', 'NO_PROXY': 'localhost,127.0.0.1,::1',
+              'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': str(ROOT / 'tools/action-cache'),
+              'ACTIONS_RUNNER_SYMLINK_CACHED_ACTIONS': 'true',
               'GIT_TERMINAL_PROMPT': '0', 'DEVELOPER_DIR': '/Applications/Xcode.app/Contents/Developer',
+              'GIT_SSH_COMMAND': '/usr/bin/ssh -F /dev/null -i /Users/Shared/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/opt/khor-build/current/github-known-hosts -o GlobalKnownHostsFile=/dev/null',
               'ACTIONS_RUNNER_HOOK_JOB_STARTED': '/opt/khor-build/current/job-started.sh',
               'ACTIONS_RUNNER_HOOK_JOB_COMPLETED': '/opt/khor-build/current/job-completed.sh'}
     for key, value in os.environ.items():

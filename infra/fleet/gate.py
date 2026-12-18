@@ -19,7 +19,7 @@ from admission import BOT, OWNER, verify_ticket
 def macos_limits(policy, policy_path):
     import subprocess
     state_path = Path('/Users/Shared/KhorBuild/status/resource.json')
-    state = json.loads(state_path.read_text())
+    state = json.loads(state_path.read_text(encoding='utf-8'))
     if time.time() - state['time'] > 5 or os.getuid() != 49920:
         raise PermissionError('Stale or foreign macOS supervisor')
     if state['policy_sha256'] != hashlib.sha256(policy_path.read_bytes()).hexdigest():
@@ -58,26 +58,72 @@ def authorize(policy, env, run):
 
 def linux_limits():
     entries = {}
-    for line in Path('/proc/self/cgroup').read_text().splitlines():
+    for line in Path('/proc/self/cgroup').read_text(encoding='utf-8').splitlines():
         _, controllers, path = line.split(':', 2)
         entries[controllers] = path
     cpu_path = next(value for key, value in entries.items() if 'cpu' in key.split(','))
     memory = Path('/sys/fs/cgroup/memory') / entries['memory'].lstrip('/')
     cpu = Path('/sys/fs/cgroup/cpu,cpuacct') / cpu_path.lstrip('/')
-    quota = int((cpu / 'cpu.cfs_quota_us').read_text())
-    period = int((cpu / 'cpu.cfs_period_us').read_text())
+    quota = int((cpu / 'cpu.cfs_quota_us').read_text(encoding='utf-8'))
+    period = int((cpu / 'cpu.cfs_period_us').read_text(encoding='utf-8'))
     return {'cpu_budget': quota / period if quota >= 0 else None,
-            'memory_limit_bytes': int((memory / 'memory.limit_in_bytes').read_text()),
-            'memory_peak_bytes': int((memory / 'memory.max_usage_in_bytes').read_text()),
-            'memory_failcnt': int((memory / 'memory.failcnt').read_text()),
-            'cpu_stat': (cpu / 'cpu.stat').read_text(), 'memory_cgroup': str(memory),
-            'cpu_cgroup': str(cpu)}
+            'memory_limit_bytes': int((memory / 'memory.limit_in_bytes').read_text(encoding='utf-8')),
+            'memory_peak_bytes': int((memory / 'memory.max_usage_in_bytes').read_text(encoding='utf-8')),
+            'memory_failcnt': int((memory / 'memory.failcnt').read_text(encoding='utf-8')),
+            'cpu_stat': (cpu / 'cpu.stat').read_text(encoding='utf-8'), 'memory_cgroup': str(memory),
+            'cpu_cgroup': str(cpu), 'cpu_shares': int((cpu / 'cpu.shares').read_text(encoding='utf-8'))}
+
+
+def windows_limits(policy, policy_path):
+    import ctypes
+    from ctypes import wintypes as w
+    import subprocess
+    state = json.loads(Path(r'C:\ProgramData\KhorBuild\status\resource.json').read_text(encoding='utf-8'))
+    if not 0 <= time.time() - state['time'] <= 5:
+        raise PermissionError('Stale Windows supervisor')
+    if state['policy_sha256'] != hashlib.sha256(policy_path.read_bytes()).hexdigest():
+        raise PermissionError('Windows supervisor policy mismatch')
+    identity = subprocess.check_output([r'C:\Windows\System32\whoami.exe', '/user', '/fo', 'csv', '/nh'], text=True)
+    if policy['account_sid'] not in identity or ctypes.windll.shell32.IsUserAnAdmin():
+        raise PermissionError('Expected the isolated non-administrator service account')
+    class Basic(ctypes.Structure):
+        _fields_ = [('process_time', ctypes.c_longlong), ('job_time', ctypes.c_longlong),
+                    ('flags', w.DWORD), ('min_ws', ctypes.c_size_t), ('max_ws', ctypes.c_size_t),
+                    ('active', w.DWORD), ('affinity', ctypes.c_size_t),
+                    ('priority', w.DWORD), ('scheduling', w.DWORD)]
+    class Io(ctypes.Structure):
+        _fields_ = [(key, ctypes.c_ulonglong) for key in ('read', 'write', 'other', 'read_bytes', 'write_bytes', 'other_bytes')]
+    class Extended(ctypes.Structure):
+        _fields_ = [('basic', Basic), ('io', Io), ('process_memory', ctypes.c_size_t),
+                    ('job_memory', ctypes.c_size_t), ('peak_process', ctypes.c_size_t), ('peak_job', ctypes.c_size_t)]
+    class Cpu(ctypes.Structure):
+        _fields_ = [('flags', w.DWORD), ('rate', w.DWORD)]
+    query = ctypes.WinDLL('kernel32', use_last_error=True).QueryInformationJobObject
+    query.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.c_void_p]
+    query.restype = w.BOOL
+    limits, cpu = Extended(), Cpu()
+    for kind, value in [(9, limits), (15, cpu)]:
+        if not query(None, kind, ctypes.byref(value), ctypes.sizeof(value), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+    if cpu.flags & 5 != 5 or limits.basic.flags & 0x2200 != 0x2200 or limits.basic.flags & 0x1800:
+        raise PermissionError('Kernel job hard caps/kill-on-close/no-breakaway are missing')
+    if not limits.job_memory or not cpu.rate:
+        raise PermissionError('Windows hard limits are absent')
+    state.update(cpu_budget=cpu.rate * state['logical_processors'] / 10000,
+                 memory_limit_bytes=limits.job_memory, peak_job_memory_bytes=limits.peak_job)
+    return state
 
 
 def main():
     is_mac = platform_sys.platform == 'darwin'
-    policy_path = Path('/Users/Shared/KhorBuild/config/policy.json' if is_mac else '/etc/khor-build/policy.json')
-    policy = json.loads(policy_path.read_text())
+    is_win = platform_sys.platform == 'win32'
+    policy_path = Path(r'C:\ProgramData\KhorBuild\config\policy.json' if is_win else '/Users/Shared/KhorBuild/config/policy.json' if is_mac else '/etc/khor-build/policy.json')
+    policy = json.loads(policy_path.read_text(encoding='utf-8'))
+    if not is_mac and not is_win:
+        storage = json.loads(Path('/var/lib/khor-build/status/storage.json').read_text(encoding='utf-8'))
+        if (not storage['ready'] or time.time()-storage['time'] > 25 or
+                storage['policy_sha256'] != hashlib.sha256(policy_path.read_bytes()).hexdigest()):
+            raise PermissionError('Shared storage guard is stale or not ready')
     action = sys.argv[1]
     run_id = os.environ.get('GITHUB_RUN_ID', '')
     attempt = os.environ.get('GITHUB_RUN_ATTEMPT', '')
@@ -89,19 +135,19 @@ def main():
     if action == 'start':
         directory = log_root / (run_id + '-' + attempt + '-' + job + '-' + secrets.token_hex(6))
     else:
-        active = json.loads(active_path.read_text())
+        active = json.loads(active_path.read_text(encoding='utf-8'))
         if active['run_id'] != run_id or active['attempt'] != attempt:
             raise PermissionError('Completion does not match the admitted run')
         directory = log_root / active['directory']
         if directory.parent != log_root or not directory.name.startswith(run_id + '-' + attempt + '-'):
             raise PermissionError('Invalid resource receipt path')
-    limits = macos_limits(policy, policy_path) if is_mac else linux_limits()
+    limits = windows_limits(policy, policy_path) if is_win else macos_limits(policy, policy_path) if is_mac else linux_limits()
     if limits['cpu_budget'] is None or limits['cpu_budget'] > policy['cpu_budget'] + 0.001:
         raise RuntimeError('CPU cap is absent or looser than the machine card')
     if limits['memory_limit_bytes'] > policy['memory_gib'] * 1024 ** 3:
         raise RuntimeError('Memory cap is absent or looser than the machine card')
     if action == 'start':
-        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
         ticket = event.get('inputs', {}).get('admission_ticket', '')
         if ticket:
             if (os.environ.get('GITHUB_REPOSITORY') != policy['repository'] or
@@ -129,17 +175,18 @@ def main():
     elif action != 'complete' or not (directory / 'start.json').is_file():
         raise PermissionError('Missing admission receipt')
     if action == 'complete':
-        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
         ticket = event.get('inputs', {}).get('admission_ticket', '')
         if ticket:
             import subprocess
             approved = verify_ticket(ticket, Path(__file__).parent / 'dispatcher-public-key.pem', os.environ['GITHUB_SHA'])
-            checked_out = subprocess.check_output(['/usr/bin/git', '-C', os.environ['GITHUB_WORKSPACE'], 'rev-parse', 'HEAD'], text=True).strip()
+            git = r'C:\Program Files\Git\cmd\git.exe' if is_win else '/usr/bin/git'
+            checked_out = subprocess.check_output([git, '-C', os.environ['GITHUB_WORKSPACE'], 'rev-parse', 'HEAD'], text=True).strip()
             if checked_out != approved['source_sha']:
                 raise PermissionError('Completed job checked out a different product revision')
     receipt = {'machine': policy['machine'], 'run_id': run_id, 'attempt': attempt,
                'time': time.time(), 'policy_sha256': hashlib.sha256(policy_path.read_bytes()).hexdigest(),
-               'limits': limits, 'action': action, 'memory_metric': 'sampled RSS sum (soft; shared pages counted repeatedly)' if is_mac else 'cgroup-v1 aggregate including cache',
+               'limits': limits, 'action': action, 'memory_metric': 'job aggregate private commit (hard; not RSS)' if is_win else 'sampled RSS sum (soft; shared pages counted repeatedly)' if is_mac else 'cgroup-v1 aggregate including cache',
                'peak_scope': 'runner-service lifetime; never represented as a per-job reset peak'}
     (directory / (action + '.json')).write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt))

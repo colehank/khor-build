@@ -41,3 +41,8 @@ jobs:
             [Management.Automation.Language.Parser]::ParseFile($path.FullName,[ref]$tokens,[ref]$errors) | Out-Null
             if ($errors.Count) { throw ($errors | Out-String) }
           }
+      - name: Compile the Windows kernel job supervisor
+        shell: powershell
+        run: |
+          & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /target:exe /reference:System.Security.dll /reference:System.Web.Extensions.dll "/out:$env:RUNNER_TEMP\WindowsSupervisor.exe" infra/fleet/WindowsSupervisor.cs
+          if ($LASTEXITCODE) { throw 'Supervisor compilation failed' }

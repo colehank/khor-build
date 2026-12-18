@@ -19,7 +19,7 @@ def main():
         raise PermissionError('Use a fresh operator login with the khor-build group')
     root = Path.home() / 'khor-build'
     for name in ['', 'work', 'cache', 'cache/hosts', 'cache/targets', 'logs', 'artifacts']:
-        directory(root / name, 0o2710)
+        directory(root / name, 0o2750 if name in {'', 'work'} else 0o2710)
     for host in ['turing', 'hinton', 'lecun']:
         for name in ['work/' + host, 'work/' + host + '/tmp', 'cache/hosts/' + host,
                      'cache/hosts/' + host + '/cargo', 'cache/targets/' + host,

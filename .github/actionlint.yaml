@@ -2,3 +2,8 @@ self-hosted-runner:
   labels:
     - khor-mac-mini
     - khor-dev
+    - khor-macos-arm64
+    - khor-linux-turing
+    - khor-linux-hinton
+    - khor-linux-lecun
+    - khor-windows-x64

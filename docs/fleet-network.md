@@ -16,10 +16,11 @@ are pinned. systemd starts the tunnels at boot and reconnects after failure;
 SSH keepalives detect a lost connection. The runner UID cannot change the units
 or read the operator's tunnel key.
 
-The rented Mac gets the same loopback proxy through an authenticated iroh SSH
-reverse forward, maintained by Turing's `khor-build-mac-egress.service`. This
-works without a public IP and does not depend on the developer laptop. Its Mac
-SSH key permits only the proxy listening port and has no shell access.
+The rented Mac uses its own direct HTTPS connection and GitHub SSH on port 443.
+A repository-scoped read-only deploy key authenticates source fetches. An optional
+loopback proxy can be supplied by Turing through `khor-build-mac-egress.service`;
+it is a staging fallback, not the primary Mac build route. Its dedicated key
+permits only the configured listening ports and has no shell access.
 
 ## Builder dependency settings
 
@@ -29,7 +30,7 @@ SSH key permits only the proxy listening port and has no shell access.
 | Cargo | `sparse+https://rsproxy.cn/index/`, package checksums from Cargo.lock retained |
 | npm | `https://registry.npmmirror.com` |
 | pip | `https://mirrors.aliyun.com/pypi/simple/` |
-| GitHub actions and source | Official GitHub, through the build proxy |
+| GitHub actions and source | Official GitHub; Linux offline hosts use the Turing proxy/tunnel, Mac uses direct egress |
 
 These settings apply to the dedicated build environment. TLS verification stays
 on. The Tsinghua PyPI mirror returned HTTP 403 from the rented Mac, so it is not

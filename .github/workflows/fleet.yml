@@ -123,3 +123,43 @@ jobs:
           path: ${{ runner.temp }}/fleet-proof
           if-no-files-found: warn
           retention-days: 7
+  linux-probe:
+    needs: admit
+    if: needs.admit.outputs.kind == 'probe'
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [turing, hinton, lecun]
+    runs-on: khor-linux-${{ matrix.host }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: colehank/khor
+          ref: ${{ needs.admit.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compile and test the immutable runtime inside the kernel limits
+        run: |
+          python3 --version
+          rustc --version
+          cargo test --locked -p khor-runtime --lib
+      - name: Record source and kernel enforcement
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fleet-proof"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          cp /etc/khor-build/policy.json "$RUNNER_TEMP/fleet-proof/machine-card.json"
+          cp /var/lib/khor-build/status/storage.json "$RUNNER_TEMP/fleet-proof/storage.json"
+          cat /proc/self/cgroup > "$RUNNER_TEMP/fleet-proof/cgroups.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/fleet-proof/source-sha.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: linux-build-proof-${{ matrix.host }}
+          path: ${{ runner.temp }}/fleet-proof
+          if-no-files-found: warn
+          retention-days: 7
