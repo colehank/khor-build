@@ -123,6 +123,7 @@ def environment(policy):
               'CARGO_BUILD_JOBS': str(policy['cargo_jobs']), 'RUST_TEST_THREADS': str(policy['test_threads']),
               'RUSTUP_DIST_SERVER': 'https://rsproxy.cn', 'RUSTUP_UPDATE_ROOT': 'https://rsproxy.cn/rustup',
               'npm_config_registry': 'https://registry.npmmirror.com',
+              'PLAYWRIGHT_DOWNLOAD_HOST': 'https://npmmirror.com/mirrors/playwright',
               'PIP_INDEX_URL': 'https://mirrors.aliyun.com/pypi/simple/',
               'PIP_CACHE_DIR': str(ROOT / 'cache/pip'), 'PIP_DISABLE_PIP_VERSION_CHECK': '1',
               'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': str(ROOT / 'tools/action-cache'),

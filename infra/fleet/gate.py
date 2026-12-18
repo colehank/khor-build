@@ -189,6 +189,7 @@ def main():
                 if is_mac:
                     # The OS account remains nologin; its CI terminals use a real shell.
                     output.write('SHELL=/bin/zsh\n')
+                    output.write('PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright\n')
     elif action != 'complete' or not (directory / 'start.json').is_file():
         raise PermissionError('Missing admission receipt')
     if action == 'complete':
