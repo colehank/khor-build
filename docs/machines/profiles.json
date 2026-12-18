@@ -101,14 +101,15 @@
       "artifacts_gib": 4,
       "disk_reserve_gib": 40,
       "peak_extra_gib": 12,
-      "admission": "专用构建机使用全部 10 个逻辑 CPU，RSS 汇总软上限 14 GiB，Cargo 6 并行；一次一个重型任务，编译与模拟器串行。RSS 会重复计入共享页，不能视为精确物理内存预留。",
+      "admission": "专用机器使用全部 10 个逻辑 CPU，内核报告的各构建进程 physical footprint 汇总软上限 14 GiB，Cargo 6 并行；一次一个重型任务，编译与模拟器串行。持续 5 秒系统级 critical 内存压力将停止构建；RSS 仅作诊断。",
       "machine": "khor-build-mac",
       "limits_applied": true,
       "storage_root": "/Users/Shared/KhorBuild",
       "work_root": "/Users/Shared/KhorBuild/work",
-      "enforcement": "sampled soft CPU/RSS guard; nice10",
+      "enforcement": "sampled soft CPU/kernel physical-footprint guard; sustained critical host pressure; nice10",
       "build_proof": "https://github.com/colehank/khor-build/actions/runs/50300958773",
-      "origin_proof": "https://github.com/colehank/khor/actions/runs/50291129324"
+      "origin_proof": "https://github.com/colehank/khor/actions/runs/50291129324",
+      "memory_metric": "phys_footprint_sum"
     },
     "khor-build-win": {
       "role": "Windows MSVC 运行库构建与测试；桌面 UI 在官方或专用交互执行器验收",

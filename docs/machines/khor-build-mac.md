@@ -1,6 +1,6 @@
 # khor-build-mac
 
-M4真实编译、测试与产物回传闭环已通过；CPU/RSS为监测式软限制。
+M4真实编译、测试与产物回传闭环已通过；CPU/内核 physical footprint 为监测式软限制。
 
 | 硬件 | 观测 |
 | --- | --- |
@@ -13,13 +13,13 @@ M4真实编译、测试与产物回传闭环已通过；CPU/RSS为监测式软�
 | 构建约束 | 当前值 |
 | --- | --- |
 | CPU时间等价上限 | 10 |
-| 内存上限 | 14 GiB（RSS 汇总软限制） |
+| 内存上限 | 14 GiB（physical footprint 汇总软限制） |
 | Cargo jobs / 测试线程 | 6 / 4 |
 | 重型并发 | 1 |
 | 构建目录 | `/Users/Shared/KhorBuild/work` |
-| 执行机制 | sampled soft CPU/RSS guard; nice10 |
+| 执行机制 | sampled soft CPU/physical-footprint guard; critical host pressure; nice10 |
 
-用户确认这是专用 Actions 机器，已授权使用全部 10 核，并将 RSS 汇总软上限由 6 提升到 14 GiB。一次只运行一个重型任务，编译与模拟器串行。RSS 会重复计入共享页，14 GiB 不是精确的物理内存分配或预留。没有启用动态扩容。[资源机制与指标定义](../resource-policy.md)。
+用户确认这是专用 Actions 机器，已授权使用全部 10 核，并将内存软上限由 6 提升到 14 GiB。一次只运行一个重型任务，编译与模拟器串行。RSS 因模拟器共享映射重复计数只作诊断；约束改用内核 physical footprint 汇总，并监测系统内存压力。14 GiB 仍不是硬隔离或精确的物理内存预留。没有启用动态扩容。[资源机制与指标定义](../resource-policy.md)。
 
 ## Native check expansion, 2026-12-18
 

@@ -24,6 +24,8 @@ def macos_limits(policy, policy_path):
         raise PermissionError('Stale or foreign macOS supervisor')
     if state['policy_sha256'] != hashlib.sha256(policy_path.read_bytes()).hexdigest():
         raise PermissionError('Supervisor policy does not match the installed card')
+    if state.get('memory_metric') != policy.get('memory_metric', 'rss_sum'):
+        raise PermissionError('Supervisor memory metric does not match the machine card')
     supervisor_uid = subprocess.check_output(['/bin/ps', '-o', 'uid=', '-p', str(state['supervisor_pid'])], text=True).strip()
     if supervisor_uid != '0':
         raise PermissionError('Supervisor is not root controlled')
@@ -198,7 +200,7 @@ def main():
                 raise PermissionError('Completed job checked out a different product revision')
     receipt = {'machine': policy['machine'], 'run_id': run_id, 'attempt': attempt,
                'time': time.time(), 'policy_sha256': hashlib.sha256(policy_path.read_bytes()).hexdigest(),
-               'limits': limits, 'action': action, 'memory_metric': 'job aggregate private commit (hard; not RSS)' if is_win else 'sampled RSS sum (soft; shared pages counted repeatedly)' if is_mac else 'cgroup-v1 aggregate including cache',
+               'limits': limits, 'action': action, 'memory_metric': 'job aggregate private commit (hard; not RSS)' if is_win else 'sampled kernel physical-footprint sum plus host pressure (soft)' if is_mac else 'cgroup-v1 aggregate including cache',
                'peak_scope': 'runner-service lifetime; never represented as a per-job reset peak'}
     (directory / (action + '.json')).write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt))
