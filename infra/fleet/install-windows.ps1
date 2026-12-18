@@ -129,6 +129,7 @@ foreach($pair in @(
  @('CARGO_HOME',"$volume\cache\cargo"),@('RUSTUP_HOME',"$volume\cache\rustup"),@('CARGO_TARGET_DIR',"$volume\cache\targets"),
  @('CARGO_BUILD_JOBS',[string]$policy.cargo_jobs),@('RUST_TEST_THREADS',[string]$policy.test_threads),@('RUSTUP_DIST_SERVER','https://rsproxy.cn'),@('RUSTUP_UPDATE_ROOT','https://rsproxy.cn/rustup'),
  @('RUNNER_TOOL_CACHE',"$volume\cache\toolcache"),@('AGENT_TOOLSDIRECTORY',"$volume\cache\toolcache"),
+ @('PSExecutionPolicyPreference','RemoteSigned'),
  @('npm_config_cache',"$volume\cache\npm"),@('npm_config_registry','https://registry.npmmirror.com'),@('PIP_CACHE_DIR',"$volume\cache\pip"),@('PIP_INDEX_URL','https://mirrors.aliyun.com/pypi/simple/'),
  @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.ps1"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.ps1"),@('GIT_TERMINAL_PROMPT','0')
 )){$compileEnv[$pair[0]]=$pair[1]}
