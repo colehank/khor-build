@@ -48,7 +48,7 @@ def environment(host):
     return {
         'http_proxy': proxy, 'https_proxy': proxy, 'HTTP_PROXY': proxy, 'HTTPS_PROXY': proxy,
         'no_proxy': bypass, 'NO_PROXY': bypass,
-        'RUSTUP_DIST_SERVER': 'https://rsproxy.cn',
+        'RUSTUP_DIST_SERVER': 'https://mirrors.ustc.edu.cn/rust-static',
         'RUSTUP_UPDATE_ROOT': 'https://rsproxy.cn/rustup',
         'npm_config_registry': 'https://registry.npmmirror.com',
         'PIP_INDEX_URL': 'https://mirrors.aliyun.com/pypi/simple/',
