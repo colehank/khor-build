@@ -32,3 +32,5 @@ The OS build account remains disabled for login. Job terminals receive `SHELL=/b
 Additional immutable official action code is cached read-only under `tools/action-cache`: setup-node `949feb2413d6458794dcd2491c4babbbce0c15c1`, download-artifact `9000827ccba6bdab643e8b6fd33ac0654aef8333`, rust-cache `d1527c8f67ef9af357290475d4af4b0fab8f12e0`, and rust-toolchain `79536f047a033aa558f358128a1e991ee36b3583`. Their official codeload archives were retained and verified before atomic cache installation; bundled SHA256 is `e492be53b6ed7569c82739ae7c2cfcc7ae5af3659f2353fc1bf0191df6ef6e75`. No action implementation was edited.
 
 As a dedicated Actions host, the M4 uses normal process priority and an Interactive launchd process class. The shared Linux and friend-owned Windows scheduling priorities are unchanged.
+
+Playwright browser downloads use `https://npmmirror.com/mirrors/playwright`. The first private iOS UI run spent over ten minutes waiting for the upstream Chromium archive and reached its 30-minute job timeout before UI assertions began. Browser caches remain inside the build account's home; this setting does not alter browser versions or test expectations.
