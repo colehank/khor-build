@@ -12,6 +12,11 @@ settings; they do not establish a kernel CPU or memory limit.
 | New M4 Mac | 4 | 6 GiB | 3 / 2 | sampled soft CPU/RSS supervisor |
 | Windows | 6 | 16 GiB | 4 / 2 | Job Object CPU hard cap and aggregate private-commit limit |
 
+The Linux `khor-linux-runtime` pool includes all three Linux workers; GitHub
+selects an available member and the root hook applies that member's own card.
+Generic Linux/frontend jobs keep the hosted Ubuntu 24.04 environment because
+the science machines run Ubuntu 20.04.
+
 Every host admits one heavy job. Linux's top-level `khorbuild.slice` and runner
 have CPUShares=128 and Nice=10. CPU shares give the build less weight under
 contention and allow it to consume idle cycles **up to its fixed quota**. Windows
