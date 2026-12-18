@@ -1,0 +1,125 @@
+name: Khor build execution
+run-name: Khor ${{ inputs.kind }} ${{ inputs.request_id }} @${{ inputs.source_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        type: string
+        required: true
+      source_sha:
+        type: string
+        required: true
+      source_ref:
+        type: string
+        required: true
+      kind:
+        type: choice
+        options: [quality, release, probe]
+        required: true
+      suite:
+        type: string
+        default: all
+      scope:
+        type: string
+        default: all
+      interaction_scope:
+        type: string
+        default: all
+      admission_ticket:
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: khor-request-${{ inputs.request_id }}-${{ inputs.kind }}
+  cancel-in-progress: false
+jobs:
+  admit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      source_sha: ${{ steps.request.outputs.source_sha }}
+      source_ref: ${{ steps.request.outputs.source_ref }}
+      request_id: ${{ steps.request.outputs.request_id }}
+      kind: ${{ steps.request.outputs.kind }}
+      suite: ${{ steps.request.outputs.suite }}
+      scope: ${{ steps.request.outputs.scope }}
+      interaction_scope: ${{ steps.request.outputs.interaction_scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: request
+        run: python3 infra/fleet/prepare_request.py
+  quality:
+    needs: admit
+    if: needs.admit.outputs.kind == 'quality'
+    uses: colehank/khor/.github/workflows/quality.yml@infra/build-routing-20261218
+    with:
+      source_sha: ${{ needs.admit.outputs.source_sha }}
+      suite: ${{ needs.admit.outputs.suite }}
+      interaction_scope: ${{ needs.admit.outputs.interaction_scope }}
+      source_ref: ${{ needs.admit.outputs.source_ref }}
+      source_run: ${{ needs.admit.outputs.request_id }}
+      linux_runner: ${{ vars.KHOR_LINUX_RUNNER || 'ubuntu-24.04' }}
+      frontend_runner: ${{ vars.KHOR_FRONTEND_RUNNER || 'ubuntu-24.04' }}
+      runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
+      runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
+  release:
+    # The existing reusable DAG declares a distribution job. Its explicit
+    # repository guard always skips that job here; executing workers retain
+    # the reusable workflow's contents:read default and get no signing secrets.
+    permissions:
+      contents: write
+      actions: write
+    needs: admit
+    if: needs.admit.outputs.kind == 'release'
+    uses: colehank/khor/.github/workflows/release.yml@infra/build-routing-20261218
+    with:
+      source_sha: ${{ needs.admit.outputs.source_sha }}
+      source_ref: ${{ needs.admit.outputs.source_ref }}
+      source_run: ${{ needs.admit.outputs.request_id }}
+      scope: ${{ needs.admit.outputs.scope }}
+      signed: false
+      linux_runner: ${{ vars.KHOR_LINUX_RUNNER || 'ubuntu-24.04' }}
+      frontend_runner: ${{ vars.KHOR_FRONTEND_RUNNER || 'ubuntu-24.04' }}
+      runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
+      runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
+  probe:
+    needs: admit
+    if: needs.admit.outputs.kind == 'probe'
+    runs-on: khor-macos-arm64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: colehank/khor
+          ref: ${{ needs.admit.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compile and test the actual immutable runtime on the M4
+        run: |
+          python3 --version
+          printf 'Machine Cargo jobs: %s\n' "$CARGO_BUILD_JOBS"
+          rustc --version
+          cargo --version
+          cargo test --locked -p khor-runtime --lib
+      - name: Record source and host enforcement identity
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fleet-proof"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          cp /Users/Shared/KhorBuild/status/resource.json "$RUNNER_TEMP/fleet-proof/resources.json"
+          cp /Users/Shared/KhorBuild/config/policy.json "$RUNNER_TEMP/fleet-proof/machine-card.json"
+          git rev-parse HEAD > "$RUNNER_TEMP/fleet-proof/source-sha.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: m4-build-proof
+          path: ${{ runner.temp }}/fleet-proof
+          if-no-files-found: warn
+          retention-days: 7

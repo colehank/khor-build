@@ -1,0 +1,143 @@
+#!/usr/bin/python3 -S
+"""Fail-closed job admission and resource receipt, installed outside checkouts."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import ssl
+import sys
+import time
+import urllib.request
+import secrets
+import sys as platform_sys
+
+from admission import BOT, OWNER, verify_ticket
+
+
+def macos_limits(policy, policy_path):
+    import subprocess
+    state_path = Path('/Users/Shared/KhorBuild/status/resource.json')
+    state = json.loads(state_path.read_text())
+    if time.time() - state['time'] > 5 or os.getuid() != 49920:
+        raise PermissionError('Stale or foreign macOS supervisor')
+    if state['policy_sha256'] != hashlib.sha256(policy_path.read_bytes()).hexdigest():
+        raise PermissionError('Supervisor policy does not match the installed card')
+    supervisor_uid = subprocess.check_output(['/bin/ps', '-o', 'uid=', '-p', str(state['supervisor_pid'])], text=True).strip()
+    if supervisor_uid != '0':
+        raise PermissionError('Supervisor is not root controlled')
+    cursor = os.getpid()
+    for unused in range(32):
+        if cursor == state['child_pid']:
+            break
+        cursor = int(subprocess.check_output(['/bin/ps', '-o', 'ppid=', '-p', str(cursor)], text=True).strip())
+        if cursor <= 1:
+            raise PermissionError('Job is not a descendant of the supervised runner')
+    else:
+        raise PermissionError('Unrecognized process ancestry')
+    return state
+
+
+def authorize(policy, env, run):
+    if env.get('GITHUB_REPOSITORY') != policy['repository']:
+        raise PermissionError('Unexpected caller repository')
+    if env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or env.get('GITHUB_REF') != 'refs/heads/main':
+        raise PermissionError('Only the trusted main dispatch entrypoint may use this runner')
+    if run.get('event') != 'workflow_dispatch' or run.get('head_branch') != 'main':
+        raise PermissionError('GitHub run event/ref mismatch')
+    if int(run['actor']['id']) != policy['owner_id'] or int(run['triggering_actor']['id']) != policy['owner_id']:
+        raise PermissionError('Only the repository owner may start or rerun fleet jobs')
+    if run.get('path', '').split('@')[0] != policy['workflow_path']:
+        raise PermissionError('Unapproved workflow path')
+    if run['head_sha'] != policy['workflow_commit'] or env.get('GITHUB_SHA') != run['head_sha']:
+        raise PermissionError('Workflow commit is not the deployed owner-approved revision')
+    if int(run['id']) != int(env['GITHUB_RUN_ID']) or run['status'] != 'in_progress':
+        raise PermissionError('Run is not the active GitHub request')
+
+
+def linux_limits():
+    entries = {}
+    for line in Path('/proc/self/cgroup').read_text().splitlines():
+        _, controllers, path = line.split(':', 2)
+        entries[controllers] = path
+    cpu_path = next(value for key, value in entries.items() if 'cpu' in key.split(','))
+    memory = Path('/sys/fs/cgroup/memory') / entries['memory'].lstrip('/')
+    cpu = Path('/sys/fs/cgroup/cpu,cpuacct') / cpu_path.lstrip('/')
+    quota = int((cpu / 'cpu.cfs_quota_us').read_text())
+    period = int((cpu / 'cpu.cfs_period_us').read_text())
+    return {'cpu_budget': quota / period if quota >= 0 else None,
+            'memory_limit_bytes': int((memory / 'memory.limit_in_bytes').read_text()),
+            'memory_peak_bytes': int((memory / 'memory.max_usage_in_bytes').read_text()),
+            'memory_failcnt': int((memory / 'memory.failcnt').read_text()),
+            'cpu_stat': (cpu / 'cpu.stat').read_text(), 'memory_cgroup': str(memory),
+            'cpu_cgroup': str(cpu)}
+
+
+def main():
+    is_mac = platform_sys.platform == 'darwin'
+    policy_path = Path('/Users/Shared/KhorBuild/config/policy.json' if is_mac else '/etc/khor-build/policy.json')
+    policy = json.loads(policy_path.read_text())
+    action = sys.argv[1]
+    run_id = os.environ.get('GITHUB_RUN_ID', '')
+    attempt = os.environ.get('GITHUB_RUN_ATTEMPT', '')
+    if not re.fullmatch(r'[0-9]+', run_id) or not re.fullmatch(r'[0-9]+', attempt):
+        raise PermissionError('Missing GitHub run identity')
+    log_root = Path(policy['storage_root']) / 'logs' / policy['machine']
+    active_path = log_root / 'active-job.json'
+    job = re.sub('[^a-zA-Z0-9_-]', '_', os.environ.get('GITHUB_JOB', 'job'))[:100]
+    if action == 'start':
+        directory = log_root / (run_id + '-' + attempt + '-' + job + '-' + secrets.token_hex(6))
+    else:
+        active = json.loads(active_path.read_text())
+        if active['run_id'] != run_id or active['attempt'] != attempt:
+            raise PermissionError('Completion does not match the admitted run')
+        directory = log_root / active['directory']
+        if directory.parent != log_root or not directory.name.startswith(run_id + '-' + attempt + '-'):
+            raise PermissionError('Invalid resource receipt path')
+    limits = macos_limits(policy, policy_path) if is_mac else linux_limits()
+    if limits['cpu_budget'] is None or limits['cpu_budget'] > policy['cpu_budget'] + 0.001:
+        raise RuntimeError('CPU cap is absent or looser than the machine card')
+    if limits['memory_limit_bytes'] > policy['memory_gib'] * 1024 ** 3:
+        raise RuntimeError('Memory cap is absent or looser than the machine card')
+    if action == 'start':
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+        ticket = event.get('inputs', {}).get('admission_ticket', '')
+        if ticket:
+            if (os.environ.get('GITHUB_REPOSITORY') != policy['repository'] or
+                os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or
+                os.environ.get('GITHUB_REF') != 'refs/heads/main' or
+                int(os.environ.get('GITHUB_ACTOR_ID', 0)) not in {OWNER, BOT}):
+                raise PermissionError('Unexpected executor event/repository/actor')
+            data = verify_ticket(ticket, Path(__file__).parent / 'dispatcher-public-key.pem', os.environ['GITHUB_SHA'])
+            if event['inputs']['source_sha'] != data['source_sha'] or event['inputs']['request_id'] != data['request_id']:
+                raise PermissionError('Dispatched inputs differ from the signed request')
+        else:
+            url = 'https://api.github.com/repos/' + policy['repository'] + '/actions/runs/' + run_id
+            request = urllib.request.Request(url, headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'khor-resource-gate'})
+            with urllib.request.urlopen(request, timeout=20) as response:
+                run = json.load(response)
+            authorize(policy, os.environ, run)
+        directory.mkdir(parents=True, exist_ok=False)
+        active_path.write_text(json.dumps({'run_id': run_id, 'attempt': attempt, 'directory': directory.name}))
+        # Hooks have file commands. Keep the machine card's compiler/test
+        # parallelism when reusable workflows specify generic hosted defaults.
+        if os.environ.get('GITHUB_ENV'):
+            with open(os.environ['GITHUB_ENV'], 'a') as output:
+                output.write('CARGO_BUILD_JOBS=' + str(policy['cargo_jobs']) + '\n')
+                output.write('RUST_TEST_THREADS=' + str(policy['test_threads']) + '\n')
+    elif action != 'complete' or not (directory / 'start.json').is_file():
+        raise PermissionError('Missing admission receipt')
+    receipt = {'machine': policy['machine'], 'run_id': run_id, 'attempt': attempt,
+               'time': time.time(), 'policy_sha256': hashlib.sha256(policy_path.read_bytes()).hexdigest(),
+               'limits': limits, 'action': action, 'memory_metric': 'sampled RSS sum (soft; shared pages counted repeatedly)' if is_mac else 'cgroup-v1 aggregate including cache',
+               'peak_scope': 'runner-service lifetime; never represented as a per-job reset peak'}
+    (directory / (action + '.json')).write_text(json.dumps(receipt, indent=2))
+    print(json.dumps(receipt))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as error:
+        print('Khor admission rejected: ' + str(error), file=sys.stderr)
+        raise SystemExit(1)
