@@ -81,6 +81,19 @@ def main():
         (bin_dir / 'rustup').chmod(0o755)
         for tool in ['cargo', 'rustc', 'rustfmt', 'cargo-fmt', 'cargo-clippy', 'clippy-driver', 'rustdoc']:
             (bin_dir / tool).symlink_to('rustup')
+    # Hosted Mac checks also invoke python3 without setup-python. Keep their
+    # Python 3.13 baseline instead of falling back to Xcode's Python 3.9.
+    python = ROOT / 'cache/toolcache/Python/3.13.17/arm64/bin/python3'
+    if python.is_file():
+        for name in ['python', 'python3']:
+            alias = bin_dir / name
+            if alias.is_symlink():
+                if alias.resolve() != python.resolve():
+                    raise RuntimeError('Unexpected managed Python alias: ' + name)
+            elif alias.exists():
+                raise RuntimeError('Existing managed Python command must be inspected: ' + name)
+            else:
+                alias.symlink_to(python)
     # Pinned setup-python forcibly selects this path on every Darwin runner.
     compatibility = Path('/Users/runner/hostedtoolcache')
     compatibility.parent.mkdir(mode=0o755, exist_ok=True)
