@@ -93,7 +93,7 @@ def register(policy, request):
             worker_run(policy, [str(runner / 'bin/Runner.Listener'), 'configure', '--unattended',
                                '--url', 'https://github.com/colehank/khor-build',
                                '--name', 'khor-fleet-' + policy['machine'],
-                               '--labels', 'khor-fleet,khor-linux-' + policy['machine'],
+                               '--labels', 'khor-fleet,khor-linux-runtime,khor-linux-' + policy['machine'],
                                '--no-default-labels', '--disableupdate', '--work', policy['work_root']], request['token'])
         finally:
             os.chown(runner, 0, 49920)
