@@ -3,6 +3,10 @@ $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
 if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne 'S-1-5-18'){throw 'SYSTEM installation required'}
 $root='C:\ProgramData\KhorBuild';$c=Get-Content "$root\bootstrap.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $volume=$c.volume;$tools=Join-Path $volume 'tools';$sid=$c.account_sid
+if(Get-LocalGroupMember -SID 'S-1-5-32-544'|Where-Object {$_.SID.Value -eq $sid}){throw 'The worker must remain a non-administrator'}
+if(-not(Get-LocalGroupMember -SID 'S-1-5-32-545'|Where-Object {$_.SID.Value -eq $sid})){
+ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $c.account
+}
 $existing=Get-ScheduledTask -TaskName KhorBuild-Runner -ErrorAction SilentlyContinue
 if($existing -and $existing.State -eq 'Running'){throw 'Stop the idle runner before changing its installation'}
 function Protect([string]$path,[bool]$workerRead=$true){
@@ -114,7 +118,7 @@ $policy.worker_command=@("$tools\runner-2.339.1\bin\Runner.Listener.exe",'run','
 $policy.external_storage_roots=@('C:\Program Files (x86)\Windows Kits\10','C:\Program Files (x86)\Microsoft Visual Studio\Installer');$policy.external_storage_overhead_bytes=1073741824
 $utf8=New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText("$root\config\policy.json",($policy|ConvertTo-Json -Depth 5),$utf8)
-$env:PATH='C:\Windows\System32;C:\Windows;C:\Program Files\Git\cmd'
+$env:PATH='C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Windows\System32\OpenSSH;C:\Program Files\Git\cmd'
 $dev='"'+$tools+'\vs2022\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64 >nul && set'
 $compileEnv=@{}
 foreach($line in (& cmd.exe /d /s /c $dev)){
@@ -129,14 +133,17 @@ foreach($pair in @(
  @('CARGO_HOME',"$volume\cache\cargo"),@('RUSTUP_HOME',"$volume\cache\rustup"),@('CARGO_TARGET_DIR',"$volume\cache\targets"),
  @('CARGO_BUILD_JOBS',[string]$policy.cargo_jobs),@('RUST_TEST_THREADS',[string]$policy.test_threads),@('RUSTUP_DIST_SERVER','https://rsproxy.cn'),@('RUSTUP_UPDATE_ROOT','https://rsproxy.cn/rustup'),
  @('RUNNER_TOOL_CACHE',"$volume\cache\toolcache"),@('AGENT_TOOLSDIRECTORY',"$volume\cache\toolcache"),
+ @('PSExecutionPolicyPreference','RemoteSigned'),
  @('npm_config_cache',"$volume\cache\npm"),@('npm_config_registry','https://registry.npmmirror.com'),@('PIP_CACHE_DIR',"$volume\cache\pip"),@('PIP_INDEX_URL','https://mirrors.aliyun.com/pypi/simple/'),
- @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.cmd"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.cmd"),@('GIT_TERMINAL_PROMPT','0')
+ @('ACTIONS_RUNNER_HOOK_JOB_STARTED',"$Release\job-started.ps1"),@('ACTIONS_RUNNER_HOOK_JOB_COMPLETED',"$Release\job-completed.ps1"),@('GIT_TERMINAL_PROMPT','0')
 )){$compileEnv[$pair[0]]=$pair[1]}
 if(Test-Path "$root\config\github-source-key"){
  $keyAcl=New-Object Security.AccessControl.FileSecurity
  $keyAcl.SetSecurityDescriptorSddlForm('O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;'+$sid+')')
  Set-Acl "$root\config\github-source-key" $keyAcl
- $compileEnv['GIT_SSH_COMMAND']='C:/Windows/System32/OpenSSH/ssh.exe -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$Release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL'
+ # Git's SSH also runs with the service token's stripped privileges; native
+ # Windows OpenSSH exits 255 before emitting output with that token.
+ $compileEnv['GIT_SSH_COMMAND']='"C:/Program Files/Git/usr/bin/ssh.exe" -F C:/ProgramData/KhorBuild/config/ssh-empty.conf -i C:/ProgramData/KhorBuild/config/github-source-key -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o UserKnownHostsFile='+$Release.Replace('\','/')+'/github-known-hosts -o GlobalKnownHostsFile=NUL'
 }
 [IO.File]::WriteAllText("$root\config\worker-env.json",($compileEnv|ConvertTo-Json),$utf8)
 & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /target:exe /optimize+ /reference:System.Security.dll /reference:System.Web.Extensions.dll "/out:$root\supervisor\WindowsSupervisor.exe" "$Release\WindowsSupervisor.cs"

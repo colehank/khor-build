@@ -98,13 +98,17 @@ cache = policy['storage_root'] + '/cache/hosts/' + args.host
 values = {
     'HOME': str(home), 'USER': 'khor-build', 'LOGNAME': 'khor-build',
     'LANG': 'C.UTF-8', 'PATH': '/opt/khor-build/tools/bin:/opt/khor-build/tools/python-3.13.18/bin:/opt/khor-build/node/bin:/usr/local/bin:/usr/bin:/bin',
-    'TMPDIR': work + '/tmp', 'CARGO_HOME': cache + '/cargo',
+    # Runtime image/lease tests deliberately reject NFS. PrivateTmp supplies
+    # a local per-service filesystem; persistent work and caches remain on T1.
+    'TMPDIR': '/tmp', 'CARGO_HOME': cache + '/cargo',
     'RUSTUP_HOME': cache + '/rustup', 'CARGO_TARGET_DIR': policy['nfs_target_root'],
     'CARGO_BUILD_JOBS': str(policy['cargo_jobs']), 'RUST_TEST_THREADS': str(policy['test_threads']),
     'npm_config_cache': cache + '/npm', 'BUN_INSTALL_CACHE_DIR': cache + '/bun',
     'PIP_CACHE_DIR': cache + '/pip',
     'AGENT_TOOLSDIRECTORY': cache + '/toolcache', 'RUNNER_TOOL_CACHE': cache + '/toolcache',
     'ACTIONS_RUNNER_HOOK_JOB_STARTED': '/opt/khor-build/current/job-started.sh',
+    'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/khor-build/tools/action-cache',
+    'ACTIONS_RUNNER_SYMLINK_CACHED_ACTIONS': 'true',
     'ACTIONS_RUNNER_HOOK_JOB_COMPLETED': '/opt/khor-build/current/job-completed.sh',
     'KHOR_POLICY_FILE': '/etc/khor-build/policy.json', 'KHOR_MACHINE': args.host,
     'GIT_TERMINAL_PROMPT': '0',

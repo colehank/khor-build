@@ -51,7 +51,7 @@ def main():
         if not args.policy:
             parser.error('--policy is required for a deployment')
         source = Path(__file__).resolve().parent
-        names = (['install-windows.ps1', 'host-windows.ps1', 'start-windows.ps1', 'worker-setup-windows.ps1', 'WindowsSupervisor.cs', 'job-started.cmd', 'job-completed.cmd', 'gate.py', 'admission.py', 'dispatcher-public-key.pem', 'github-known-hosts']
+        names = (['install-windows.ps1', 'host-windows.ps1', 'start-windows.ps1', 'worker-setup-windows.ps1', 'WindowsSupervisor.cs', 'job-started.ps1', 'job-completed.ps1', 'gate.py', 'admission.py', 'dispatcher-public-key.pem', 'github-known-hosts']
                  if args.host == 'khor-build-win' else ['install.py', 'host.py', 'network.py', 'clock_linux.py', 'egress_dns.py', 'tooling_linux.py', 'storage_linux.py', 'github-known-hosts', 'probe_linux.py', 'gate.py', 'admission.py', 'dispatcher-public-key.pem', 'job-started.sh', 'job-completed.sh'])
         request['files'] = {name: base64.b64encode((source / name).read_bytes()).decode() for name in names}
         request['files']['policy.json'] = base64.b64encode(args.policy.read_bytes()).decode()

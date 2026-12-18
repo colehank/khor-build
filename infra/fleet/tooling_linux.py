@@ -12,6 +12,9 @@ ARCHIVES = {
     'linux-x64.tar.gz': '54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f',
     'python-linux.tar.gz': 'ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7',
     'rustup-init-linux': 'dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13',
+    # Official action files at the workflow-pinned commit IDs; setup-python's
+    # required problem matcher is included. The staged archive is hash checked.
+    'actions-cache.tar.gz': 'e400028933d3c3fa78171783c8f61eca9ced2cb20b5d8ddcb10e2f50230a095d',
 }
 
 
@@ -25,6 +28,7 @@ def install(policy, operator_uid):
     for name, digest in ARCHIVES.items():
         target = tools / {'linux-x64.tar.gz': 'runner-2.339.1',
                           'python-linux.tar.gz': 'python-3.13.18',
+                          'actions-cache.tar.gz': 'action-cache',
                           'rustup-init-linux': 'bin/rustup'}[name]
         marker = tools / (name + '.sha256')
         if marker.exists() and marker.read_text().strip() == digest and target.exists():
@@ -53,6 +57,15 @@ def install(policy, operator_uid):
                     command.append('--strip-components=1')
                 subprocess.run(command, check=True)
             marker.write_text(digest + '\n')
+            if name == 'actions-cache.tar.gz':
+                for directory, folders, files in os.walk(target):
+                    os.chown(directory, 0, 0)
+                    os.chmod(directory, 0o755)
+                    for filename in files:
+                        path = Path(directory) / filename
+                        executable = path.stat().st_mode & 0o111
+                        os.chown(path, 0, 0)
+                        path.chmod(0o755 if executable else 0o644)
     runner = ROOT / 'runner'
     if not runner.exists():
         runner.symlink_to(tools / 'runner-2.339.1')
