@@ -186,6 +186,9 @@ def main():
             with open(os.environ['GITHUB_ENV'], 'a') as output:
                 output.write('CARGO_BUILD_JOBS=' + str(policy['cargo_jobs']) + '\n')
                 output.write('RUST_TEST_THREADS=' + str(policy['test_threads']) + '\n')
+                if is_mac:
+                    # The OS account remains nologin; its CI terminals use a real shell.
+                    output.write('SHELL=/bin/zsh\n')
     elif action != 'complete' or not (directory / 'start.json').is_file():
         raise PermissionError('Missing admission receipt')
     if action == 'complete':

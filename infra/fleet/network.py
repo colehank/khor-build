@@ -162,9 +162,14 @@ CPUQuota=50%
 WantedBy=multi-user.target
 '''.format(user=user.pw_name, keys=keys, binary=binary))
         subprocess.run(['/bin/systemctl', 'daemon-reload'], check=True)
-        subprocess.run(['/bin/systemctl', 'enable', '--now', 'khor-build-mac-egress.service'], check=True)
-        if previous_mac_unit != mac_unit.read_text():
-            subprocess.run(['/bin/systemctl', 'restart', 'khor-build-mac-egress.service'], check=True)
+        # Optional escape hatch, not a dependency of the dedicated Mac runner.
+        # On this path the persistent iroh tunnel drops connections under load.
+        if Path('/etc/khor-build/mac-egress-enabled').is_file():
+            subprocess.run(['/bin/systemctl', 'enable', '--now', 'khor-build-mac-egress.service'], check=True)
+            if previous_mac_unit != mac_unit.read_text():
+                subprocess.run(['/bin/systemctl', 'restart', 'khor-build-mac-egress.service'], check=True)
+        else:
+            subprocess.run(['/bin/systemctl', 'disable', '--now', 'khor-build-mac-egress.service'], check=True)
         return
     user = pwd.getpwuid(operator_uid)
     keys = Path(user.pw_dir) / '.ssh/khor-build-cluster'
