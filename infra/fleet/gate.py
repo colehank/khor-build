@@ -127,6 +127,15 @@ def main():
                 output.write('RUST_TEST_THREADS=' + str(policy['test_threads']) + '\n')
     elif action != 'complete' or not (directory / 'start.json').is_file():
         raise PermissionError('Missing admission receipt')
+    if action == 'complete':
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+        ticket = event.get('inputs', {}).get('admission_ticket', '')
+        if ticket:
+            import subprocess
+            approved = verify_ticket(ticket, Path(__file__).parent / 'dispatcher-public-key.pem', os.environ['GITHUB_SHA'])
+            checked_out = subprocess.check_output(['git', '-C', os.environ['GITHUB_WORKSPACE'], 'rev-parse', 'HEAD'], text=True).strip()
+            if checked_out != approved['source_sha']:
+                raise PermissionError('Completed job checked out a different product revision')
     receipt = {'machine': policy['machine'], 'run_id': run_id, 'attempt': attempt,
                'time': time.time(), 'policy_sha256': hashlib.sha256(policy_path.read_bytes()).hexdigest(),
                'limits': limits, 'action': action, 'memory_metric': 'sampled RSS sum (soft; shared pages counted repeatedly)' if is_mac else 'cgroup-v1 aggregate including cache',
