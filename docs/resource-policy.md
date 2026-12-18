@@ -73,16 +73,16 @@ I/O headroom; CPU idleness alone is insufficient.
 
 ## Evidence on 2026-12-18
 
-The new M4 completed actual `khor-runtime` compilation/tests and artifact relay:
-[Khor origin run](https://github.com/colehank/khor/actions/runs/50250713395)
-(attempt 11), [executor run](https://github.com/colehank/khor-build/actions/runs/50274266357).
+All five workers passed actual `khor-runtime` compilation/tests in the same
+[executor run](https://github.com/colehank/khor-build/actions/runs/50300958773).
+All five proof artifacts returned to the
+[Khor origin run](https://github.com/colehank/khor/actions/runs/50291129324)
+(attempt 5), whose result job also passed.
+
 Linux kernel probes established CPU limits, child inheritance, no cgroup writes
-and rejection of a second slot. All three also passed actual runtime compilation,
-tests and proof uploads in [executor run](https://github.com/colehank/khor-build/actions/runs/50296619369)
-(the Windows job failed checkout in that earlier run).
-Windows reduced-cap tests established non-admin execution, descendant inheritance,
-96 MiB allocation rejection and about 0.51 CPU usage under a 0.5 CPU cap. Full
-runner registration and actual Windows compilation/tests/proof upload passed in
-[executor run](https://github.com/colehank/khor-build/actions/runs/50298442895).
-The restricted service token uses Git-bundled SSH for source transport; native
-Windows OpenSSH exits before connecting under that token.
+and rejection of a second slot. Windows reduced-cap probes established non-admin
+execution, descendant inheritance, blocked breakaway, 96 MiB allocation rejection
+and about 0.51 CPU usage under a 0.5 CPU cap. Windows additionally passed 2,000
+restricted-worker reads while SYSTEM replaced the resource snapshot. Snapshot
+sharing retries are bounded; persistent errors and stale reports still reject
+admission. The restricted service uses Git-bundled SSH for source transport.

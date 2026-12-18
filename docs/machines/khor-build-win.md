@@ -2,7 +2,7 @@
 
 新专用非管理员账户KhorBuildWorker已注册；完整用户配置固定E盘，内核CPU/内存/后代继承/禁止逃逸验证已通过，真实Actions编译、测试及产物上传已通过。
 
-[Windows构建记录](https://github.com/colehank/khor-build/actions/runs/50298442895)。
+[Windows构建记录](https://github.com/colehank/khor-build/actions/runs/50300958773)。
 
 | 硬件 | 观测 |
 | --- | --- |
