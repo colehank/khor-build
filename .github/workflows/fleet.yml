@@ -80,7 +80,8 @@ jobs:
       actions: write
     needs: admit
     if: needs.admit.outputs.kind == 'release'
-    uses: colehank/khor/.github/workflows/release.yml@main
+    # Keep both CI interfaces on the same reviewed revision until Khor PR56 merges.
+    uses: colehank/khor/.github/workflows/release.yml@0baaef366b2485e8b82c56b887ce93752b2443fe
     with:
       source_sha: ${{ needs.admit.outputs.source_sha }}
       source_ref: ${{ needs.admit.outputs.source_ref }}
@@ -92,6 +93,8 @@ jobs:
       runtime_linux_runner: ${{ vars.KHOR_RUNTIME_LINUX_RUNNER || 'ubuntu-24.04' }}
       runtime_macos_runner: ${{ vars.KHOR_RUNTIME_MACOS_RUNNER || 'macos-26' }}
       runtime_windows_runner: ${{ vars.KHOR_RUNTIME_WINDOWS_RUNNER || 'windows-2025' }}
+      native_macos_runner: ${{ vars.KHOR_NATIVE_MACOS_RUNNER || 'macos-26' }}
+      ui_macos_runner: ${{ vars.KHOR_UI_MACOS_RUNNER || 'macos-26' }}
   probe:
     needs: admit
     if: needs.admit.outputs.kind == 'probe'
