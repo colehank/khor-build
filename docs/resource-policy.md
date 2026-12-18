@@ -9,7 +9,7 @@ settings; they do not establish a kernel CPU or memory limit.
 | Turing | 32 | 64 GiB | 24 / 8 | cgroup-v1 CPU quota and resident/page-cache limit |
 | Hinton | 8 | 24 GiB | 6 / 4 | same |
 | Lecun | 4 | 12 GiB | 3 / 2 | same |
-| New M4 Mac | 4 | 6 GiB | 3 / 2 | sampled soft CPU/RSS supervisor |
+| New M4 Mac | 10 | 14 GiB | 6 / 4 | sampled soft CPU/RSS supervisor |
 | Windows | 6 | 16 GiB | 4 / 2 | Job Object CPU hard cap and aggregate private-commit limit |
 
 Production currently selects Turing (`khor-linux-turing`) for Linux runtime
@@ -26,6 +26,10 @@ contention and allow it to consume idle cycles **up to its fixed quota**. Window
 uses a below-normal job priority and a CPU rate derived from its logical CPU
 count. Mac workers have nice=10 and sampled throttling. These mechanisms do not
 increase the hard/soft ceiling when a host becomes idle.
+
+The rented M4 is dedicated to Actions. The owner approved full use of its 10
+logical CPUs and a 14 GiB sampled RSS ceiling on 16 GiB RAM. This is a fixed
+dedicated-host budget, not an enabled dynamic expansion controller.
 
 Memory metrics differ by OS. Linux's cgroup-v1 resident/cache limit does not
 include a separate swap guarantee. Windows private commit is not RSS. Mac sums
