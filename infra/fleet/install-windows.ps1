@@ -3,6 +3,10 @@ $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
 if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne 'S-1-5-18'){throw 'SYSTEM installation required'}
 $root='C:\ProgramData\KhorBuild';$c=Get-Content "$root\bootstrap.json" -Raw -Encoding UTF8|ConvertFrom-Json
 $volume=$c.volume;$tools=Join-Path $volume 'tools';$sid=$c.account_sid
+if(Get-LocalGroupMember -SID 'S-1-5-32-544'|Where-Object {$_.SID.Value -eq $sid}){throw 'The worker must remain a non-administrator'}
+if(-not(Get-LocalGroupMember -SID 'S-1-5-32-545'|Where-Object {$_.SID.Value -eq $sid})){
+ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $c.account
+}
 $existing=Get-ScheduledTask -TaskName KhorBuild-Runner -ErrorAction SilentlyContinue
 if($existing -and $existing.State -eq 'Running'){throw 'Stop the idle runner before changing its installation'}
 function Protect([string]$path,[bool]$workerRead=$true){
