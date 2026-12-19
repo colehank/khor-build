@@ -10,7 +10,7 @@ on:
       task:
         type: choice
         default: editor-overwrite
-        options: [editor-overwrite, browser-yield, chat-recovery, scroll-lifecycle, new-session-path]
+        options: [editor-overwrite, browser-yield, chat-recovery, scroll-lifecycle, new-session-path, workspace-content]
       frontend_repository:
         type: choice
         default: colehank/khor
@@ -150,6 +150,21 @@ jobs:
             fi
           done
           exit "$failed"
+      - name: Repeat workspace history restoration with the original assertions
+        if: ${{ inputs.task == 'workspace-content' }}
+        working-directory: source/apps/gui
+        env:
+          PLAYWRIGHT_CHROMIUM_CHANNEL: ''
+        run: |
+          failed=0
+          for iteration in 1 2 3; do
+            if WORKSPACE_CONTENT_DIR="$RUNNER_TEMP/workspace-content-$iteration" timeout --kill-after=10s 8m npm run workspace-content-ui; then
+              echo "Iteration $iteration passed"
+            else
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Record runner memory and kernel process failures
         if: always()
         run: |
@@ -168,5 +183,6 @@ jobs:
             ${{ runner.temp }}/chat-recovery-*
             ${{ runner.temp }}/scroll-replay-*
             ${{ runner.temp }}/new-session-path-*
+            ${{ runner.temp }}/workspace-content-*
           if-no-files-found: warn
           retention-days: 7
