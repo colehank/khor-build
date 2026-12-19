@@ -1,0 +1,27 @@
+// Real ObservedSession read effects with deterministic hooks and late IO.
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import assert from 'node:assert/strict';
+const source=readFileSync('src/views/DetailPane.tsx','utf8');
+const prefix=source.slice(source.indexOf('export function ObservedSession('),source.indexOf('  const detail=preview?'));
+const js=stripTypeScriptTypes(prefix.replace('export function','function')+'\nreturn {content,failure};\n}',{mode:'strip'});
+const slots=[],effects=[],listeners=new Map(),requests=[];let index=0,dirty=false;
+const useRef=initial=>{const slot=index++;return slots[slot]??= {current:initial}};
+const useState=initial=>{const slot=index++;if(!(slot in slots))slots[slot]=initial;return[slots[slot],value=>{const next=typeof value==='function'?value(slots[slot]):value;if(next!==slots[slot]){slots[slot]=next;dirty=true}}]};
+const useEffect=(run,deps)=>{const slot=index++,prior=slots[slot];if(!prior||deps.some((value,i)=>!Object.is(value,prior.deps[i]))){slots[slot]={deps,cleanup:prior?.cleanup};effects.push(()=>{slots[slot].cleanup?.();slots[slot].cleanup=run()})}};
+const window={addEventListener(type,fn){const set=listeners.get(type)??new Set();set.add(fn);listeners.set(type,set)},removeEventListener(type,fn){listeners.get(type)?.delete(fn)},dispatchEvent(event){for(const fn of listeners.get(event.type)??[])fn(event)}};
+const component=new Function('useRef','useState','useEffect','fetchSessionContent','window','historyReadAuthorityChanged','isImportApplying',js+'\nreturn ObservedSession;')(useRef,useState,useEffect,(id,locator)=>{const request=Promise.withResolvers();requests.push({id,locator,...request});return request.promise},window,error=>error?.name==='BackendReadChanged',()=>false);
+let row={id:'fixture',content_locator:'old-locator',can_control:false,kind:'observe',category:'fixture',word:'idle',home:'fixture-home'},result;
+const render=()=>{index=0;dirty=false;result=component({row});for(const effect of effects.splice(0))effect()};
+const flush=async()=>{await new Promise(resolve=>setImmediate(resolve));for(let n=0;dirty&&n<10;n++)render()};
+render();assert.equal(requests.length,1);
+window.dispatchEvent(new Event('khor:read-authority-changed'));await flush();
+requests[0].resolve({kind:'available',binding:'old-authority',following:false});await flush();
+assert.equal(result.content,null,'late old-authority response cannot restore content');
+row={...row,content_locator:'fresh-locator'};render();await flush();assert.equal(requests.length,1,'changed authority waits for newly committed shell rows');
+window.dispatchEvent(new Event('khor:read-authority-refreshed'));await flush();
+assert.equal(requests.length,2);assert.equal(requests[1].locator,'fresh-locator');
+requests[1].resolve({kind:'available',binding:'fresh-authority',following:false});await flush();
+assert.equal(result.content.binding,'fresh-authority');
+for(const slot of slots)slot?.cleanup?.();
+console.log('PASS observed authority: clear immediately, reject late IO, wait for fresh shell locator and resolve once');

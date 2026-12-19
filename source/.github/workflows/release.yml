@@ -1,0 +1,490 @@
+name: Release candidates
+on:
+  push:
+    tags: ['v*-rc.*']
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Desktop preflight builds and installs packages without CLI-only builds, iOS, notarization or publication; tags always run all
+        type: choice
+        options: [all, desktop]
+        default: all
+      signed:
+        description: Build Apple distribution artifacts (apple-signing environment required)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        default: ''
+      source_ref:
+        type: string
+        default: ''
+      source_run:
+        type: string
+        default: ''
+      linux_runner:
+        type: string
+        default: ''
+      frontend_runner:
+        type: string
+        default: ''
+      runtime_linux_runner:
+        type: string
+        default: ''
+      runtime_macos_runner:
+        type: string
+        default: ''
+      native_macos_runner:
+        description: macOS native checks with verified WebKit capability
+        type: string
+        default: ''
+      ui_macos_runner:
+        description: iOS simulator checks with verified UI capability
+        type: string
+        default: ''
+      runtime_windows_runner:
+        type: string
+        default: ''
+      scope:
+        type: string
+        default: 'all'
+      signed:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: release-${{ inputs.source_run || github.ref }}
+  cancel-in-progress: false
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_BUILD_JOBS: '2'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    needs: prepare
+    timeout-minutes: 2
+    outputs:
+      remote: ${{ steps.decision.outputs.remote }}
+    steps:
+      - id: decision
+        env:
+          USE_REMOTE: ${{ github.repository == 'colehank/khor' && github.actor_id == '72941250' && github.triggering_actor == 'colehank' && (!github.event.pull_request || (github.event.pull_request.user.id == 72941250 && github.event.pull_request.head.repo.full_name == 'colehank/khor')) && vars.KHOR_BUILD_ROUTING == 'enabled' && github.event_name == 'workflow_dispatch' && !inputs.signed && needs.prepare.outputs.rc != 'true' }}
+        run: echo "remote=$USE_REMOTE" >> "$GITHUB_OUTPUT"
+  remote-build:
+    needs: route
+    if: needs.route.outputs.remote == 'true'
+    uses: ./.github/workflows/build-bridge.yml
+    with:
+      kind: release
+      scope: ${{ inputs.scope || 'all' }}
+    secrets:
+      KHOR_BUILD_APP_PRIVATE_KEY: ${{ secrets.KHOR_BUILD_APP_PRIVATE_KEY }}
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      rc: ${{ steps.intent.outputs.rc }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+      - name: Keep desktop preflight unsigned and unpublished
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'desktop'
+        env:
+          SIGNED: ${{ inputs.signed }}
+        run: |
+          test "$SIGNED" != true
+          case "$GITHUB_REF" in
+            refs/heads/*) ;;
+            *) echo 'Desktop preflight requires a branch ref, never a release tag' >&2; exit 1 ;;
+          esac
+      - id: intent
+        if: github.repository == 'colehank/khor'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/distribute_candidate.py check-build
+  frontend:
+    if: needs.route.outputs.remote != 'true'
+    needs: [route, prepare]
+    uses: ./.github/workflows/frontend.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+  quality:
+    if: ${{ needs.route.outputs.remote != 'true' && (github.event_name != 'workflow_dispatch' || inputs.scope != 'desktop') }}
+    needs: [route, frontend]
+    uses: ./.github/workflows/quality.yml
+    secrets: inherit
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      native_macos_runner: ${{ inputs.native_macos_runner }}
+      ui_macos_runner: ${{ inputs.ui_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      reuse_frontend: true
+  agent-runtime-linux-x86_64:
+    needs: [route, frontend]
+    uses: ./.github/workflows/agent-runtime.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: ubuntu-24.04
+      target: x86_64-unknown-linux-gnu
+  agent-runtime-linux-aarch64:
+    if: needs.route.outputs.remote != 'true'
+    needs: [route, frontend]
+    uses: ./.github/workflows/agent-runtime.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: ubuntu-24.04
+      target: aarch64-unknown-linux-gnu
+  agent-runtime-macos-arm64:
+    if: needs.route.outputs.remote != 'true'
+    needs: [route, frontend]
+    uses: ./.github/workflows/agent-runtime.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: macos-26
+      target: aarch64-apple-darwin
+  agent-runtime-macos-x86_64:
+    needs: [route, frontend]
+    uses: ./.github/workflows/agent-runtime.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: macos-26
+      target: x86_64-apple-darwin
+  agent-runtime-windows-x86_64:
+    needs: [route, frontend]
+    uses: ./.github/workflows/agent-runtime.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: windows-2025
+      target: x86_64-pc-windows-msvc
+  native:
+    if: ${{ needs.route.outputs.remote != 'true' && (github.event_name != 'workflow_dispatch' || inputs.scope != 'desktop') }}
+    needs: [route, frontend, agent-runtime-linux-x86_64, agent-runtime-linux-aarch64, agent-runtime-macos-arm64, agent-runtime-macos-x86_64]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            zig: x86_64-unknown-linux-gnu.2.31
+            asset: khor-linux-x86_64
+          - runner: ubuntu-24.04
+            target: aarch64-unknown-linux-gnu
+            zig: aarch64-unknown-linux-gnu.2.31
+            asset: khor-linux-aarch64
+          - runner: macos-26
+            target: aarch64-apple-darwin
+            zig: ''
+            asset: khor-macos-arm64
+          - runner: macos-26
+            target: x86_64-apple-darwin
+            zig: ''
+            asset: khor-macos-x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: ./.github/actions/restore-frontend
+      - uses: ./.github/actions/restore-agent
+        with:
+          target: ${{ matrix.target }}
+      - uses: ./.github/actions/native-tools
+        with:
+          target: ${{ matrix.target }}
+      - if: runner.os == 'macOS'
+        run: sudo xcode-select -s /Applications/Xcode_26.5.app
+      - if: matrix.target == 'x86_64-apple-darwin'
+        run: sudo softwareupdate --install-rosetta --agree-to-license
+      - if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: sudo apt-get update && sudo apt-get install -y qemu-user libc6-arm64-cross libgcc-s1-arm64-cross
+      - if: matrix.zig != ''
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install ziglang==0.13.0
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+          cargo install cargo-zigbuild --version 0.20.1 --locked
+      - name: Build CLI from the shared frontend and runtime
+        env:
+          KHOR_AGENT_BUNDLE: ${{ github.workspace }}/apps/agent/dist/khor-agent
+          TARGET: ${{ matrix.target }}
+          ZIG_TARGET: ${{ matrix.zig }}
+        run: |
+          if [ -n "$ZIG_TARGET" ]; then
+            cargo zigbuild --locked -p khor-node --bin khor-server --target "$ZIG_TARGET" --release
+            python3 -c 'import sys; sys.path.insert(0, "scripts"); from release_manifest import check_linux_abi; check_linux_abi(sys.argv[1])' "target/$TARGET/release/khor-server"
+            KHOR_SERVER_BINARY="$PWD/target/$TARGET/release/khor-server" \
+              cargo zigbuild --locked -p khor-cli --bin khor --target "$ZIG_TARGET" --release
+          else
+            cargo build --locked -p khor-node --bin khor-server --target "$TARGET" --release
+            codesign --force --sign - --options runtime --timestamp=none "target/$TARGET/release/khor-server"
+            KHOR_SERVER_BINARY="$PWD/target/$TARGET/release/khor-server" \
+              cargo build --locked -p khor-cli --bin khor --target "$TARGET" --release
+          fi
+      - name: Verify the standalone CLI starts the embedded session host
+        if: matrix.target != 'aarch64-unknown-linux-gnu'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: python3 scripts/check-session-server.py "target/$TARGET/release/khor"
+      - name: Package CLI
+        env:
+          TARGET: ${{ matrix.target }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          mkdir -p product
+          gzip -n -9 -c "target/$TARGET/release/khor" > "product/$ASSET.gz"
+          (cd product && shasum -a 256 "$ASSET.gz" > "$ASSET.gz.sha256")
+          if [ "$TARGET" = aarch64-unknown-linux-gnu ]; then
+            qemu-aarch64 -L /usr/aarch64-linux-gnu "target/$TARGET/release/khor" _release_info > "$RUNNER_TEMP/program.json"
+          else
+            "target/$TARGET/release/khor" _release_info > "$RUNNER_TEMP/program.json"
+          fi
+          python3 scripts/release_manifest.py create --root product --kind "$ASSET" --frontend frontend --executable "target/$TARGET/release/khor" --agent apps/agent/dist/khor-agent --program-info "$RUNNER_TEMP/program.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: product/
+          if-no-files-found: error
+          retention-days: 14
+  mac-arm64:
+    if: needs.route.outputs.remote != 'true'
+    needs: [route, prepare, frontend, agent-runtime-macos-arm64]
+    uses: ./.github/workflows/mac-platform.yml
+    secrets: inherit
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: macos-26
+      target: aarch64-apple-darwin
+      asset: khor-macos-arm64
+      signed: ${{ inputs.signed || needs.prepare.outputs.rc == 'true' }}
+      notarize: ${{ github.event_name != 'workflow_dispatch' || inputs.scope != 'desktop' }}
+  mac-x86_64:
+    needs: [route, prepare, frontend, agent-runtime-macos-x86_64]
+    uses: ./.github/workflows/mac-platform.yml
+    secrets: inherit
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      runner: macos-26-intel
+      target: x86_64-apple-darwin
+      asset: khor-macos-x86_64
+      signed: ${{ inputs.signed || needs.prepare.outputs.rc == 'true' }}
+      notarize: ${{ github.event_name != 'workflow_dispatch' || inputs.scope != 'desktop' }}
+  ios:
+    if: ${{ needs.route.outputs.remote != 'true' && (github.event_name != 'workflow_dispatch' || inputs.scope != 'desktop') }}
+    needs: [route, prepare, frontend]
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: ${{ (inputs.signed || needs.prepare.outputs.rc == 'true') && 'apple-signing' || 'candidate' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: ./.github/actions/restore-frontend
+      - uses: ./.github/actions/native-tools
+        with:
+          target: aarch64-apple-ios
+      - run: sudo xcode-select -s /Applications/Xcode_26.5.app
+      - run: npm ci --prefix apps/gui
+      - name: Archive iOS without uploading
+        env:
+          SIGNED: ${{ inputs.signed || needs.prepare.outputs.rc == 'true' }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+        run: python3 scripts/apple_release.py ios-build --signed "$SIGNED"
+      - name: Package iOS archive
+        run: |
+          python3 scripts/apple_release.py package-ios
+          python3 scripts/release_manifest.py create --root ios --kind ios-archive --frontend frontend --executable apps/gui/src-tauri/gen/apple/build/khor-gui_iOS.xcarchive/Products/Applications/Khor.app/Khor
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-archive
+          path: ios/
+          if-no-files-found: error
+          retention-days: 14
+  distribute:
+    needs: [route, prepare, candidate]
+    if: ${{ needs.route.outputs.remote != 'true' && (github.repository == 'colehank/khor' && needs.prepare.outputs.rc == 'true') }}
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/distribute.yml
+    secrets: inherit
+    with:
+      tag: ${{ github.ref_name }}
+      run_id: ${{ github.run_id }}
+  desktop:
+    if: needs.route.outputs.remote != 'true'
+    needs: [route, frontend, agent-runtime-linux-x86_64, agent-runtime-linux-aarch64]
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            asset: khor-linux-x86_64
+            bundle: deb
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            asset: khor-linux-aarch64
+            bundle: deb
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      KHOR_AGENT_BUNDLE: ${{ github.workspace }}/apps/agent/dist/khor-agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: ./.github/actions/restore-frontend
+      - uses: ./.github/actions/restore-agent
+        with:
+          target: ${{ matrix.target }}
+      - uses: ./.github/actions/native-tools
+        with:
+          target: ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev xvfb dbus-x11
+      - shell: bash
+        run: npm ci --prefix apps/gui
+      - name: Build the application and its bundled CLI
+        shell: bash
+        run: python3 scripts/desktop_installer.py --target "$TARGET" --output desktop-product --frontend frontend
+      - if: runner.os == 'Linux'
+        name: Verify the installed application and command entry
+        run: xvfb-run -a dbus-run-session -- python3 scripts/check-desktop-installer.py --package desktop-product/${{ matrix.asset }}.deb --output "${{ runner.temp }}/installation.json"
+      - name: Verify the complete artifact is unchanged after installation tests
+        shell: bash
+        run: python3 scripts/release_manifest.py verify --root desktop-product
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.asset }}-app
+          path: desktop-product/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-installation-${{ matrix.target }}
+          path: ${{ runner.temp }}/installation.json
+          if-no-files-found: error
+  windows-desktop:
+    if: needs.route.outputs.remote != 'true'
+    needs: [route, frontend, agent-runtime-windows-x86_64]
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      source_ref: ${{ inputs.source_ref }}
+      source_run: ${{ inputs.source_run }}
+      linux_runner: ${{ inputs.linux_runner }}
+      frontend_runner: ${{ inputs.frontend_runner }}
+      runtime_linux_runner: ${{ inputs.runtime_linux_runner }}
+      runtime_macos_runner: ${{ inputs.runtime_macos_runner }}
+      runtime_windows_runner: ${{ inputs.runtime_windows_runner }}
+      reuse_agent_runtime: true
+  candidate:
+    if: ${{ needs.route.outputs.remote != 'true' && (github.event_name != 'workflow_dispatch' || inputs.scope != 'desktop') }}
+    needs: [route, quality, native, ios, mac-arm64, mac-x86_64, desktop, windows-desktop]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: khor-*
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-archive
+          path: candidate/ios-archive
+      - name: Verify and summarize (does not publish)
+        run: |
+          for artifact in candidate/*; do
+            python3 scripts/release_manifest.py verify --root "$artifact"
+          done
+          cp scripts/install.sh candidate/install.sh
+          python3 scripts/release_candidate.py candidate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-manifest
+          path: |
+            candidate/manifest.json
+            candidate/install.sh
+          retention-days: 14
+          if-no-files-found: error

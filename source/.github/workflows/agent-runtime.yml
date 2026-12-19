@@ -1,0 +1,72 @@
+name: Target agent runtime
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        default: ''
+      source_ref:
+        type: string
+        default: ''
+      source_run:
+        type: string
+        default: ''
+      linux_runner:
+        type: string
+        default: ''
+      frontend_runner:
+        type: string
+        default: ''
+      runtime_linux_runner:
+        type: string
+        default: ''
+      runtime_macos_runner:
+        type: string
+        default: ''
+      runtime_windows_runner:
+        type: string
+        default: ''
+      runner:
+        type: string
+        required: true
+      target:
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_BUILD_JOBS: '2'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+jobs:
+  build:
+    timeout-minutes: 15
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: ./.github/actions/restore-frontend
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.19.0
+          cache: npm
+          cache-dependency-path: apps/agent/package-lock.json
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name: Build and record the target Pi runtime once
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          npm ci --prefix apps/agent
+          node apps/agent/build.mjs "$TARGET" agent-runtime/khor-agent
+          python3 scripts/release_manifest.py create --root agent-runtime --kind "agent-runtime-$TARGET" --frontend frontend --agent agent-runtime/khor-agent
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-runtime-${{ inputs.target }}
+          path: agent-runtime/
+          if-no-files-found: error
+          retention-days: 14

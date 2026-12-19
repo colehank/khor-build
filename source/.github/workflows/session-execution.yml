@@ -1,0 +1,89 @@
+name: Session execution
+
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        default: ''
+      source_ref:
+        type: string
+        default: ''
+      source_run:
+        type: string
+        default: ''
+      linux_runner:
+        type: string
+        default: ''
+      frontend_runner:
+        type: string
+        default: ''
+      runtime_linux_runner:
+        type: string
+        default: ''
+      runtime_macos_runner:
+        type: string
+        default: ''
+      native_macos_runner:
+        description: macOS native checks with verified WebKit capability
+        type: string
+        default: ''
+      runtime_windows_runner:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_BUILD_JOBS: '2'
+
+jobs:
+  native-contracts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.os == 'macos-26' && inputs.native_macos_runner || matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: colehank/khor
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: ./.github/actions/restore-frontend
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+        if: ${{ runner.environment != 'self-hosted' }}
+        with:
+          key: session-execution
+          cache-targets: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Check task workers, interactive MCP terminals and native session recognition
+        run: python scripts/session_execution_checks.py
+        env:
+          SESSION_EXECUTION_EVIDENCE: ${{ runner.temp }}/session-execution
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload_evidence
+        if: always()
+        continue-on-error: true
+        with:
+          overwrite: true
+          name: session-execution-${{ matrix.os }}
+          path: ${{ runner.temp }}/session-execution
+          retention-days: 7
+      - name: Retry evidence upload once
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.upload_evidence.outcome == 'failure' }}
+        with:
+          overwrite: true
+          name: session-execution-${{ matrix.os }}
+          path: ${{ runner.temp }}/session-execution
+          retention-days: 7

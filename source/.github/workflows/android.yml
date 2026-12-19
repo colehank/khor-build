@@ -1,0 +1,177 @@
+name: Android APK
+
+# CI hardening for PR #51: the Gradle rustBuild tasks need the cargo-tauri
+# subcommand, Maven Central can rate-limit shared runners with HTTP 429, and
+# the two ABI builds run sequentially to soften dependency bursts.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/gui/**
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/android.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apps/gui/**
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/android.yml
+
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    name: debug APK (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - name: arm64
+            target: aarch64
+            abi: arm64-v8a
+          - name: x86_64
+            target: x86_64
+            abi: x86_64
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_BUILD_JOBS: '4'
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@1.95.0
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-${{ matrix.target }}
+          cache-targets: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.19.0
+          cache: npm
+          cache-dependency-path: apps/gui/package-lock.json
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" \
+            "platforms;android-37.0" \
+            "platforms;android-36" \
+            "build-tools;37.0.0" \
+            "ndk;29.0.14206865"
+          test -x "$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+
+      - name: Install JS dependencies
+        run: npm ci --prefix apps/gui
+
+      # The generated Gradle project's rustBuild* tasks call `cargo tauri
+      # android android-studio-script`, while the npm CLI above only provides
+      # the `tauri` command. Install the cargo subcommand so Gradle can build
+      # the Rust library for the selected Android target.
+      - name: Install Tauri CLI for Gradle
+        run: cargo install tauri-cli --version 2.12.4 --locked
+
+      # Maven Central rate-limits shared GitHub runners (HTTP 429). Resolve
+      # Maven Central artifacts through Google's official mirror first, while
+      # keeping the Google, Gradle Plugin Portal and Maven Central repositories
+      # as fallbacks. Also configure buildSrc, whose plugins are resolved in a
+      # nested Gradle build before the project repositories are visible.
+      - name: Configure Maven Central mirror for hosted runners
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/00-central-mirror.gradle" <<'EOF'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              clear()
+              maven { url = uri(mirror); name = 'googleMavenCentralMirror' }
+              gradlePluginPortal()
+              google()
+              mavenCentral()
+            }
+          }
+          allprojects {
+            buildscript.repositories {
+              maven { url = uri(mirror); name = 'googleMavenCentralMirror' }
+            }
+            repositories {
+              maven { url = uri(mirror); name = 'googleMavenCentralMirror' }
+            }
+          }
+          EOF
+          mkdir -p apps/gui/src-tauri/gen/android/buildSrc
+          cat > apps/gui/src-tauri/gen/android/buildSrc/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  gradlePluginPortal()
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+
+      - name: Mobile source contracts
+        run: npm run mobile:static --prefix apps/gui
+
+      - name: Build debug APK
+        working-directory: apps/gui
+        env:
+          NDK_HOME: /usr/local/lib/android/sdk/ndk/29.0.14206865
+        shell: bash
+        run: |
+          set -o pipefail
+          # Maven Central rate-limits shared GitHub runners (HTTP 429) while
+          # Gradle resolves Kotlin plugins. Retry only that transient response;
+          # real compile or configuration errors still fail immediately.
+          for attempt in 1 2 3 4; do
+            log="$RUNNER_TEMP/android-build-${attempt}.log"
+            if npm run tauri -- android build --debug --apk --target ${{ matrix.target }} 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -qE 'status code 429|Too Many Requests' "$log"; then
+              exit 1
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              exit 1
+            fi
+            echo "::warning::Maven Central rate limited Android build attempt ${attempt}; retrying after backoff"
+            sleep $((attempt * 30))
+          done
+
+      - name: Verify APK
+        run: |
+          APK=apps/gui/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+          test -f "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" \
+            | grep -E "^(package:|minSdkVersion:|targetSdkVersion:)" | head -n 3
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" | tail -n 1
+          sha256sum "$APK" | tee "$APK.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: khor-android-${{ matrix.name }}-debug
+          path: |
+            apps/gui/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+            apps/gui/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 7

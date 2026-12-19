@@ -1,0 +1,28 @@
+/* Selection is one SDK frosted surface. A file reader's opaque canvas and
+   fixed viewport do not belong to the short source-selection step. */
+:is(.lg-modal-card.lg-dialog-card,.lg-sheet-panel).lg-glass:has(:is([data-file-transfer-dialog],[data-path-location-picker])){
+ --lg-glass:var(--glass-control-medium-fill);
+ --lg-blur:var(--glass-control-medium-blur);
+}
+.lg-modal-card:has(:is([data-file-transfer-dialog],[data-path-location-picker]))>.lg-modal-scroll,
+.lg-sheet-panel:has(:is([data-file-transfer-dialog],[data-path-location-picker]))>.lg-sheet-scroll{
+ display:flex;min-height:0;
+}
+.lg-modal-card:has(:is([data-file-transfer-dialog],[data-path-location-picker]))>.lg-modal-scroll>.lg-modal-body,
+.lg-sheet-panel:has(:is([data-file-transfer-dialog],[data-path-location-picker]))>.lg-sheet-scroll>.lg-sheet-body{
+ display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden;
+}
+.lg-sheet-panel:has(:is([data-file-transfer-dialog],[data-path-location-picker]))>.lg-sheet-scroll>.lg-sheet-body{
+ padding-top:calc(var(--lg-sheet-over,0rem) + var(--gap-in));
+ padding-bottom:var(--safe-bottom);
+}
+:is([data-file-transfer-dialog],[data-path-location-picker]){max-height:calc(var(--app-h,100dvh) * .8)}
+:is([data-file-transfer-dialog],[data-path-location-picker])[data-picker-browsing]{height:calc(var(--app-h,100dvh) * .8)}
+:is([data-file-transfer-dialog],[data-path-location-picker]) [data-picker-sources]{flex:0 1 auto;padding-bottom:var(--gap-row)}
+:is([data-file-transfer-dialog],[data-path-location-picker]) .lg-scroll-view[data-glisse-backdrop]{background-color:transparent}
+
+/* The SDK snap point already sizes a narrow directory sheet. Fill that
+   available body so its address stays at the actual bottom edge. */
+.lg-sheet-panel:has(:is([data-file-transfer-dialog],[data-path-location-picker])) :is([data-file-transfer-dialog],[data-path-location-picker])[data-picker-browsing]{
+ flex:1;height:auto;max-height:none;
+}

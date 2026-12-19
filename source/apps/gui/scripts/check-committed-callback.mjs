@@ -1,0 +1,25 @@
+// The production hook, evaluated with controlled commit/interrupt boundaries.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+const source=readFileSync(new URL('../src/hooks/use-committed-callback.ts',import.meta.url),'utf8');
+const code=stripTypeScriptTypes(source.replace(/^import .*\n/m,'').replace('export function','function'),{mode:'strip'});
+const slots=[];let index=0,effects=[];
+const useRef=initial=>slots[index++]??={current:initial};
+const useCallback=(callback,deps)=>{const at=index++,old=slots[at];if(!old||deps.some((value,i)=>!Object.is(old.deps[i],value)))slots[at]={callback,deps};return slots[at].callback;};
+const useLayoutEffect=effect=>{effects.push(effect);};
+const hook=new Function('useRef','useCallback','useLayoutEffect',code+';return useCommittedCallback;')(useRef,useCallback,useLayoutEffect);
+const render=callback=>{index=0;effects=[];return hook(callback);};
+const commit=()=>{for(const effect of effects.splice(0))effect();};
+let called=[];
+const initial=render(value=>{called.push(['first',value]);return value+1;});commit();
+assert.equal(initial(2),3);
+const next=render(value=>{called.push(['second',value]);return value+10;});
+assert.equal(next,initial,'the SDK prop identity must survive owner updates');
+assert.equal(initial(3),4,'uncommitted state cannot escape through an already mounted control');
+commit();assert.equal(initial(4),14,'a committed owner must replace the old callback without replacing the SDK control');
+render(value=>{called.push(['interrupted',value]);return -1;});effects=[];
+assert.equal(initial(5),15,'discarded rendering must not replace the selected machine/launch owner');
+render(value=>{called.push(['final',value]);return value+100;});commit();assert.equal(initial(6),106);
+assert.deepEqual(called.map(row=>row[0]),['first','first','second','second','final']);
+console.log('PASS stable event identity: latest committed owner, interrupted rendering isolation, real arguments/results');

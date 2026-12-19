@@ -1,0 +1,100 @@
+name: Remote build execution
+on:
+  workflow_call:
+    inputs:
+      kind:
+        type: string
+        default: quality
+      suite:
+        type: string
+        default: all
+      scope:
+        type: string
+        default: all
+      interaction_scope:
+        type: string
+        default: all
+      exclude_frontend:
+        type: boolean
+        default: false
+    secrets:
+      KHOR_BUILD_APP_PRIVATE_KEY:
+        required: true
+permissions:
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      run_id: ${{ steps.remote.outputs.run_id }}
+      run_url: ${{ steps.remote.outputs.run_url }}
+      conclusion: ${{ steps.remote.outputs.conclusion }}
+      artifacts: ${{ steps.remote.outputs.artifacts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: remote
+        env:
+          KHOR_BUILD_APP_PRIVATE_KEY: ${{ secrets.KHOR_BUILD_APP_PRIVATE_KEY }}
+          KHOR_BUILD_APP_ID: ${{ vars.KHOR_BUILD_APP_ID }}
+          KHOR_BUILD_INSTALLATION_ID: ${{ vars.KHOR_BUILD_INSTALLATION_ID }}
+          BUILD_KIND: ${{ inputs.kind }}
+          BUILD_SUITE: ${{ inputs.suite }}
+          BUILD_INTERACTION: ${{ inputs.interaction_scope }}
+          BUILD_SCOPE: ${{ inputs.scope }}
+          EXCLUDE_FRONTEND: ${{ inputs.exclude_frontend }}
+        run: |
+          args=()
+          if [[ "$EXCLUDE_FRONTEND" == true ]]; then args+=(--exclude-frontend); fi
+          python3 scripts/build_bridge.py dispatch --kind "$BUILD_KIND" --suite "$BUILD_SUITE" --scope "$BUILD_SCOPE" --interaction-scope "$BUILD_INTERACTION" "${args[@]}"
+  artifacts:
+    needs: dispatch
+    if: ${{ needs.dispatch.result == 'success' && needs.dispatch.outputs.artifacts != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: ${{ fromJSON(needs.dispatch.outputs.artifacts) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: auth
+        env:
+          KHOR_BUILD_APP_PRIVATE_KEY: ${{ secrets.KHOR_BUILD_APP_PRIVATE_KEY }}
+          KHOR_BUILD_APP_ID: ${{ vars.KHOR_BUILD_APP_ID }}
+          KHOR_BUILD_INSTALLATION_ID: ${{ vars.KHOR_BUILD_INSTALLATION_ID }}
+        run: python3 scripts/build_bridge.py token
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ steps.auth.outputs.token }}
+          repository: colehank/khor-build
+          run-id: ${{ needs.dispatch.outputs.run_id }}
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/remote-artifact
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/remote-artifact
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+  result:
+    if: always()
+    needs: [dispatch, artifacts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          DISPATCH_RESULT: ${{ needs.dispatch.result }}
+          REMOTE_RESULT: ${{ needs.dispatch.outputs.conclusion }}
+          ARTIFACT_RESULT: ${{ needs.artifacts.result }}
+          REMOTE_URL: ${{ needs.dispatch.outputs.run_url }}
+        run: |
+          printf 'Build execution: %s\n' "$REMOTE_URL"
+          test "$DISPATCH_RESULT" = success
+          test "$REMOTE_RESULT" = success
+          test "$ARTIFACT_RESULT" = success || test "$ARTIFACT_RESULT" = skipped

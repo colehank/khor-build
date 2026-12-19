@@ -1,0 +1,22 @@
+// Actual App with isolated Lab data; never submits a connection/install job.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {chromium} from 'playwright-core';
+assert(process.env.CHECK_OUT);await fs.mkdir(process.env.CHECK_OUT,{recursive:true});
+const browser=await chromium.launch({channel:'chrome',headless:true}),results=[];
+try{for(const width of (process.env.SSH_WIDTHS??'1200,390').split(',').map(Number)){
+ const page=await browser.newPage({viewport:{width,height:850},isMobile:width<600,hasTouch:width<600,colorScheme:'dark'});page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ try{
+  await page.goto('http://127.0.0.1:25000/?scene=devices&data=fixture');await page.locator('[data-pane-new]:visible').first().click();await page.locator('[data-new-item=ssh]').click();const form=page.locator('[data-add-machine=ssh]');await form.waitFor();
+  const host=form.locator('#add-host'),port=form.locator('[data-add-port]');await host.fill('researcher@lab-server.example');await port.fill('22a233');assert.equal(await port.inputValue(),'22233');
+  const size=await form.evaluate(node=>{const host=node.querySelector('#add-host').closest('.lg-input').getBoundingClientRect(),port=node.querySelector('[data-add-port]').closest('.lg-input').getBoundingClientRect(),bounds=node.getBoundingClientRect();return {host:host.toJSON(),port:port.toJSON(),bounds:bounds.toJSON(),overflow:node.scrollWidth-node.clientWidth};});
+  assert(size.host.width>size.port.width&&size.host.width>100,'host address must have more usable room than the port');assert(size.overflow<2&&size.port.right<=size.bounds.right+1,'SSH form must not scroll horizontally');
+  await form.locator('[data-add-row=auth]').click();const auth=page.locator('[data-add-machine=auth]');await auth.locator('[data-add-row=password]').click();await page.locator('[data-dialog-cancel]:visible').click();await form.waitFor();assert.equal(await host.inputValue(),'researcher@lab-server.example');assert.equal(await port.inputValue(),'22233');await form.locator('#add-password').fill('isolated-password');
+  assert(await form.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'password form stays within the same bounds');assert.deepEqual(errors,[]);await page.screenshot({path:process.env.CHECK_OUT+`/ssh-${width}.png`});
+  await page.goto('http://127.0.0.1:25000/?scene=devices&data=fixture');await page.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copiedTicket=text;}}});const original=window.fetch;window.fetch=(input,init)=>new URL(new Request(input,init).url).pathname.endsWith('/scanner_here')?Promise.resolve(Response.json(false)):original(input,init);});
+  await page.locator('[data-pane-new]:visible').first().click();await page.locator('[data-new-item=khor]').click();const ticket=page.locator('[data-ticket]');await ticket.waitFor();const value=await ticket.inputValue();assert(await ticket.evaluate(node=>node.readOnly));await ticket.press('End');await ticket.press('x');assert.equal(await ticket.inputValue(),value,'local credential cannot be edited');
+  const field=ticket.locator('..');assert.equal(await field.locator('button').count(),1,'copy is the only in-field action, without a clear X');const copy=field.locator('[data-ticket-copy]');await copy.click();await page.waitForFunction(()=>document.querySelector('[data-ticket-copy]')?.getAttribute('data-said')==='copied');assert.equal(await page.evaluate(()=>window.__copiedTicket),value);await page.screenshot({path:process.env.CHECK_OUT+`/ticket-${width}.png`});await page.waitForFunction(()=>!document.querySelector('[data-ticket-copy]')?.hasAttribute('data-said'));
+  await page.locator('.lg-tab').filter({has:page.locator('[data-segment=join]')}).click();const join=page.locator('[data-ticket-input]');await join.waitFor();assert(!(await join.evaluate(node=>node.readOnly)));await join.fill('fixture-join-code');assert.equal(await join.inputValue(),'fixture-join-code');assert.deepEqual(errors,[]);results.push({width,ok:true,size});
+ }catch(error){await page.screenshot({path:process.env.CHECK_OUT+`/failed-${width}.png`});results.push({width,ok:false,error:error.message});}await page.close();
+}}finally{await browser.close();}
+await fs.writeFile(process.env.CHECK_OUT+'/results.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));if(results.some(result=>!result.ok))process.exitCode=1;
