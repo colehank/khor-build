@@ -11,7 +11,7 @@ are public. Keep credentials and user state out of them.
 | --- | --- | --- |
 | Existing z13/macserver | Registered legacy runner `khor-mac-mini-m4`, labels `khor-mac-mini`, `khor-dev` | Existing Mac development and native acceptance |
 | Turing, Hinton, Lecun | Kernel resource caps and actual Actions runtime compilation/tests passed | Linux x64 builds and tests |
-| New rented Mac (z9) | Registered; actual M4 runtime build and artifact relay passed | macOS ARM64 runtime builds |
+| New rented Mac (z9) | Runtime and all five native/simulator checks passed on the actual M4 | macOS ARM64 runtime, native checks and iOS simulator validation |
 | Friend's Windows machine | Isolated service account; kernel probes and actual Actions runtime build passed | Windows x64 headless builds |
 | GitHub-hosted machines | Available through explicit workflow routing | Intel Mac, ARM Linux, clean-environment checks and external PR validation |
 
@@ -53,12 +53,16 @@ Production automatic routing is enabled for owner-origin Quality and unsigned
 release builds after Khor PR55 passed complete required Quality and merged.
 Runtime jobs use Turing as the primary Linux worker, the new M4 for macOS, and
 the isolated Windows worker. Hinton and Lecun remain constrained standbys;
-other Linux/frontend jobs retain hosted execution. Native Mac icon, updates/WebKit
-and session checks now select the M4; iOS simulator UI is undergoing acceptance
-on the same isolated worker after successful supervised boot and screenshot
-probes. Windows desktop UI remains hosted.
-[Production Quality verification](https://github.com/colehank/khor/actions/runs/50305331952)
-uses the same source tree as the merged Khor main.
+other Linux/frontend jobs retain hosted execution. The dedicated M4 also executes
+`mac-icon`, `mac-updates`, macOS session-execution, `ios-native-ui`, and
+`ios-terminal-keyboard`. All five completed on the actual isolated worker in
+[the expanded routing verification](https://github.com/colehank/khor-build/actions/runs/50438701061),
+including real simulator clipboard input. This is automated validation; visual
+acceptance still requires a person. Windows desktop UI remains hosted.
+[Initial production Quality verification](https://github.com/colehank/khor/actions/runs/50305331952)
+covered the runtime routing merged in Khor PR55. The
+[expanded Source Quality verification](https://github.com/colehank/khor/actions/runs/50438627354)
+also covers the five native/simulator Mac checks and the returned artifact gate.
 
 New private runners enforce owner-authorized source revisions at job admission;
 external PRs stay on GitHub-hosted machines. Build-repository fork workflow

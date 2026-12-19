@@ -55,9 +55,7 @@ jobs:
   quality:
     needs: admit
     if: needs.admit.outputs.kind == 'quality'
-    # Temporary immutable CI-only revision: validate the expanded runner inputs
-    # before the source PR merges, then return this reference to main.
-    uses: colehank/khor/.github/workflows/quality.yml@5bc4309569e5d315b9270d5404887bb30613453d
+    uses: colehank/khor/.github/workflows/quality.yml@main
     with:
       source_sha: ${{ needs.admit.outputs.source_sha }}
       suite: ${{ needs.admit.outputs.suite }}
@@ -80,8 +78,7 @@ jobs:
       actions: write
     needs: admit
     if: needs.admit.outputs.kind == 'release'
-    # Keep both CI interfaces on the same reviewed revision until Khor PR56 merges.
-    uses: colehank/khor/.github/workflows/release.yml@5bc4309569e5d315b9270d5404887bb30613453d
+    uses: colehank/khor/.github/workflows/release.yml@main
     with:
       source_sha: ${{ needs.admit.outputs.source_sha }}
       source_ref: ${{ needs.admit.outputs.source_ref }}
