@@ -3,6 +3,8 @@ on:
   push:
     branches: [main, infra/fleet-constraints-20261218, infra/macos-check-runners-20261218]
     paths: ['infra/fleet/**', '.github/workflows/fleet-validate.yml', '.github/workflows/fleet.yml']
+  pull_request:
+    paths: ['infra/fleet/**', '.github/workflows/fleet-validate.yml', '.github/workflows/fleet.yml']
   workflow_dispatch:
 permissions:
   contents: read
