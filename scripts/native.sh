@@ -61,6 +61,12 @@ sync_swift_mirror() {
   cp "$SOURCE_PACKAGE/swift-rs-sha.txt" "$REPORT_DIR/swift-rs-sha.txt"
 }
 case "${CHECK:-full}" in
+  read-publication)
+    run_tests ordinary-publication -p khor-node --lib ordinary_publication_busy
+    run_tests read-service-authority -p khor-node --lib read_service::tests
+    run_tests pairing-authority -p khor-node --lib doc_transfer_state::pairing::tests
+    exit 0
+    ;;
   borrow)
     rustfmt --edition 2024 --emit stdout apps/gui/core/src/web.rs > "$REPORT_DIR/formatted-web.rs"
     rustfmt --edition 2024 --emit stdout apps/gui/src-tauri/src/phone_page.rs > "$REPORT_DIR/formatted-phone_page.rs"
