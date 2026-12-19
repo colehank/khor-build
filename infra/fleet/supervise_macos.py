@@ -139,7 +139,27 @@ def environment(policy):
 
 
 def directory_bytes(path):
-    return int(subprocess.check_output(['/usr/bin/du', '-sk', str(path)], text=True).split()[0]) * 1024
+    path = Path(path)
+    if not path.is_dir():
+        raise FileNotFoundError(path)
+    result = subprocess.run(['/usr/bin/du', '-sk', str(path)], text=True,
+                            capture_output=True, env=dict(os.environ, LC_ALL='C'))
+    # Rust removes temporary descendants while du walks the live cache. Its
+    # allocated-byte total remains useful when ONLY those descendants vanish.
+    # Permission errors, missing roots and invalid totals still fail closed.
+    warnings = result.stderr.splitlines()
+    vanished = result.returncode == 1 and warnings and all(
+        line.startswith('du: ' + str(path) + '/') and
+        line.endswith(': No such file or directory') for line in warnings)
+    if result.returncode and not vanished:
+        raise subprocess.CalledProcessError(result.returncode, result.args,
+                                            result.stdout, result.stderr)
+    size, measured_root = result.stdout.rstrip('\n').split('\t')
+    if not size.isdecimal() or measured_root != str(path):
+        raise ValueError('Invalid cache size total')
+    if not path.is_dir():
+        raise FileNotFoundError(path)
+    return int(size) * 1024
 
 
 def supervise(command, policy):
