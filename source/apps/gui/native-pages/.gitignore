@@ -1,0 +1,6 @@
+.tauri/
+/target
+/build
+/android/build
+/android/.gradle
+/android/local.properties

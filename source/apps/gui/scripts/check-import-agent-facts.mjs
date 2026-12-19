@@ -1,0 +1,13 @@
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import assert from 'node:assert/strict';
+const js=stripTypeScriptTypes(readFileSync('src/lib/import-agent-facts.ts','utf8'),{mode:'strip'});
+const {importAgentFacts}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const unasked={at_ms:null,status:'unasked',read:false,load:false,resume:false};
+assert.deepEqual(importAgentFacts(unasked),[],'unknown hosts never become a negative capability claim');
+const known={...unasked,status:'sessions',at_ms:1,source:'custom',version:'2.0',cli:false,desktop:true,history:true,authenticated:false,read:true,load:true,create:false,release:true};
+const facts=Object.fromEntries(importAgentFacts(known).map(fact=>[fact.key,fact.value]));
+assert.deepEqual(facts,{source:'custom',version:'2.0',cli:false,desktop:true,history:true,authenticated:false,create:false,read:true,restore:true,release:true});
+assert(!('cli_version'in facts),'no invented execution version from adapter version');
+assert.equal(facts.restore,true);assert.equal(facts.authenticated,false,'readability never implies authentication');
+console.log('PASS import capability facts: source, versions, presence, auth and negotiated actions retain independent evidence');

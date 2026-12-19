@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,symlinkSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createServer} from 'vite';
+import {chromium,webkit} from 'playwright-core';
+
+const gui=fileURLToPath(new URL('..',import.meta.url));
+const cache=process.env.KHOR_TEST_TMP||'/Volumes/disk0/Khor/caches/tmp';
+mkdirSync(cache,{recursive:true});
+const fixture=mkdtempSync(join(cache,'glisse-navigation-'));
+symlinkSync(join(gui,'node_modules'),join(fixture,'node_modules'),'dir');
+writeFileSync(join(fixture,'index.html'),'<html data-theme="dark"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><div id="root"></div><script type="module" src="./probe.tsx"></script></html>');
+writeFileSync(join(fixture,'probe.tsx'),`
+import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
+import {FloatNav} from '${gui}/src/components/FloatNav';
+import {LandingStrip} from '${gui}/src/components/LandingStrip';
+import {PageField} from '${gui}/src/browse/PageField';
+import {SessionScreen} from '${gui}/src/components/SessionBar';
+import {SideHead} from '${gui}/src/components/SideHead';
+import {ContentToolbar} from '${gui}/src/components/ContentToolbar';
+import {PageHead} from '${gui}/src/components/Region';
+import {HistoryDeck} from '${gui}/src/components/HistoryDeck';
+import {ListPane} from '${gui}/src/components/ListPane';
+import {SideList} from '${gui}/src/components/SideList';
+import {IconSessions,IconDevices,IconFiles,IconBrowser,IconQuota} from '${gui}/src/components/icons';
+import {TooltipProvider} from '${gui}/src/components/ui/tooltip';
+import 'glisse/styles.css';import '${gui}/src/styles/tokens.css';import '${gui}/src/styles/app.css';import '${gui}/src/styles/glisse-theme.css';
+window.actions=[];window.refreshes=0;
+const seats=[['sessions','Sessions',IconSessions],['devices','Devices',IconDevices],['files','Files',IconFiles],['browser','Browser',IconBrowser]].map(([key,name,Glyph])=>({key,name,glyph:<Glyph/>,badge:key==='sessions'?3:undefined}));
+const more=[{key:'quota',name:'Quota',glyph:<IconQuota/>}];
+const rows=Array.from({length:1000},(_,i)=>({id:'row-'+i,group:'',face:{art:<span>k</span>},title:'Session '+i,sub:'Output '+i,find:'Session '+i,menu:[],onOpen:()=>{}}));
+function CompoundProbe(){return <TooltipProvider><div style={{width:'100vw',height:'100dvh',display:'flex',flexDirection:'column'}}><PageField machine={null} devices={[]} at='' tab='test-address' steps={false} suggestAddresses={false} onGo={()=>{}}/><SessionScreen faces={[{id:'test',label:'Terminal',path:'',face:null}]} active='test' onFocus={()=>{}} onClose={()=>{}} onBack={()=>{}}><div>Terminal content</div></SessionScreen></div></TooltipProvider>;}
+function SearchProbe(){return <TooltipProvider><div style={{width:'100vw',height:'100dvh'}}><SideHead narrow={false} bare={false} claimed={false} seatRef={()=>{}} onJump={()=>{}}/></div></TooltipProvider>;}
+function Toolbars(){return <TooltipProvider><div style={{width:'100vw',display:'flex',flexDirection:'column',gap:20}}><PageHead title='A file with a long name that should truncate in a narrow window' caption='Offline' actions={<button onClick={()=>window.actions.push('page-action')}>Action</button>}/><ContentToolbar kind='picker' source='workspace' onSource={value=>window.actions.push(value)} onBack={()=>window.actions.push('back')} onClose={()=>window.actions.push('close')}><input aria-label='Location' style={{width:'100%',minWidth:0}}/></ContentToolbar><HistoryDeck title='Commit title' subtitle='abc123' onBack={()=>window.actions.push('history-back')}/></div></TooltipProvider>;}
+function Probe(){const [active,setActive]=useState('sessions');const [query,setQuery]=useState('');window.filterList=setQuery;const go=key=>{window.actions.push(key);setActive(at=>at===key?null:key);};const props={seats,more,active,moreOn:false,onGo:go,onMore:()=>window.actions.push('settings'),onMe:()=>window.actions.push('me')};return <TooltipProvider><div data-glisse-backdrop style={{height:'100dvh',display:'flex',flexDirection:'column',padding:16,gap:16}}><div style={{display:'flex',height:48,flexShrink:0}}><LandingStrip {...props}/></div><div style={{flex:1,minHeight:0}}><ListPane mark="data-list" name="Sessions" pane={null} narrow onRefresh={async()=>{window.refreshes++;}}><SideList virtual rows={rows} query={query} label={()=>''}/></ListPane></div><FloatNav {...props}/></div></TooltipProvider>;}
+createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('compound')?<CompoundProbe/>:new URLSearchParams(location.search).has('search')?<SearchProbe/>:new URLSearchParams(location.search).has('toolbars')?<Toolbars/>:<Probe/>);
+`);
+let server,browser;
+const evidence=[];
+try{
+ server=await createServer({configFile:join(gui,'vite.config.ts'),root:gui,cacheDir:join(fixture,'vite'),optimizeDeps:{entries:[join(fixture,'index.html')]},server:{host:'127.0.0.1',port:0,hmr:false,fs:{allow:[gui,fixture]}},logLevel:'error'});
+ await server.listen();const base='http://127.0.0.1:'+server.httpServer.address().port;
+ for(const [engineName,engine] of [['chromium',chromium],...(process.env.QUALITY_ENGINES?.includes('webkit')?[['webkit',webkit]]:[])]){
+  browser=await engine.launch({headless:true,...(engineName==='chromium'&&process.env.KHOR_TEST_CHROME?{channel:'chrome'}:{})});
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(base+'/@fs/'+fixture+'/index.html');
+  await page.waitForFunction(()=>document.querySelector('[data-float-nav]')).catch(async error=>{console.error({errors,body:await page.locator('body').innerText()});throw error;});const mobile=page.locator('[data-float-nav]');await mobile.getByRole('tab',{name:/^Sessions/}).waitFor();
+  assert.equal(await mobile.getByRole('tab').count(),5);
+  await page.locator('[data-landing-pair]').evaluate(el=>el.parentElement.style.width='140px');
+  assert(await page.locator('[data-landing-pair]').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'compact persisted sidebar must keep all navigation controls inside its width');
+  await page.locator('[data-landing-pair]').evaluate(el=>el.parentElement.style.width='100%');
+  await page.screenshot({path:join(fixture,engineName+'-navigation.png')});
+  assert(await mobile.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),'five tabs must fit the narrow viewport');
+  await mobile.getByRole('tab',{name:/^Sessions/}).click();
+  await mobile.getByRole('tab',{name:/^Sessions/}).click();
+  assert.deepEqual(await page.evaluate(()=>window.actions),['sessions','sessions'],'reselection must reach App folding instead of being swallowed');
+  await mobile.getByRole('tab',{name:'Devices',exact:true}).focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await mobile.getByRole('tab',{name:'Files',exact:true}).getAttribute('aria-selected'),'true');
+  await mobile.getByRole('tab').last().click();
+  await page.locator('[data-nav-menu]').waitFor();await page.keyboard.press('Escape');await page.locator('[data-nav-menu]').waitFor({state:'detached'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('[data-float-nav] [role=tab]')].filter(tab=>!tab.closest('[aria-hidden="true"],[inert]')&&tab.getClientRects().length>0).at(-1)===document.activeElement,{},{timeout:2000});
+  await mobile.getByRole('tab').last().click();await page.locator('[data-nav-menu]').waitFor();
+  const devicesTab=mobile.getByRole('tab',{name:'Devices',exact:true});await devicesTab.click();
+  await page.locator('[data-nav-menu]').waitFor({state:'detached',timeout:1500});
+  assert.equal(await page.evaluate(()=>window.actions.at(-1)),'devices','A peer navigation tab activates with one click while More is open');
+  assert(await devicesTab.evaluate(el=>el===document.activeElement),'Closing More does not steal focus from the chosen tab');
+  await mobile.getByRole('tab').last().click();
+  await page.locator('[data-more-landing="quota"]').click();
+  assert.equal(await page.evaluate(()=>window.actions.at(-1)),'quota');
+  await page.locator('[data-nav-menu]').waitFor({state:'detached'});
+  const scroll=page.locator('[data-pane-body]');
+  const shape=await scroll.evaluate(el=>({port:el.clientHeight,content:el.scrollHeight,overflow:getComputedStyle(el).overflowY,ancestors:Array.from((function*(at){for(let el=at.parentElement;el;el=el.parentElement)yield el;})(el)).filter(el=>el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(getComputedStyle(el).overflowY)).length}));
+  assert(shape.content>shape.port*10&&/auto|scroll/.test(shape.overflow),'TanStack must discover SDK true scroll element');assert.equal(shape.ancestors,0,'there must be one scrolling owner');
+  await scroll.evaluate(el=>el.scrollTop=18000);
+  await page.waitForFunction(()=>[...document.querySelectorAll('[data-side-row]')].some(el=>Number(el.getAttribute('data-side-row').slice(4))>200));
+  await page.evaluate(()=>window.filterList('Session 999'));
+  await page.locator('[data-side-row="row-999"]').waitFor();
+  assert.equal(await scroll.count(),1,'filtering retains the same SDK scroll port');
+  await page.locator('[data-rail-more] button').click();
+  await page.getByRole('menuitem',{name:'Quota',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.actions.at(-1)),'quota');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await mobile.getByRole('tab',{name:'Browser',exact:true}).click();
+  assert.equal(await mobile.getByRole('tab',{name:'Browser',exact:true}).getAttribute('aria-selected'),'true');
+  await page.evaluate(()=>{document.documentElement.setAttribute('data-window-transparent','');document.documentElement.setAttribute('data-window-native-chrome','');window.dispatchEvent(new Event('khor:window-surface'));});
+  await page.locator('[data-float-nav][data-navigation-glass-native]').waitFor();
+  assert.equal(await page.locator('[data-float-nav][data-khor-glisse]').count(),0,'native chrome keeps one platform material');
+  await mobile.getByRole('tab',{name:'Devices',exact:true}).click();assert.equal(await page.evaluate(()=>window.actions.at(-1)),'devices');
+  await page.goto(base+'/@fs/'+fixture+'/index.html?toolbars');
+  await page.locator('[data-page-head]').waitFor();
+  const location=await page.getByRole('textbox',{name:'Location'}).boundingBox();assert(location.width>40&&location.x+location.width<=391,'SDK Toolbar leaves real room for compound location field');
+  await page.locator('[data-content-close]').click();assert.equal(await page.evaluate(()=>window.actions.at(-1)),'close');
+  await page.locator('[data-history-deck] button').click();assert.equal(await page.evaluate(()=>window.actions.at(-1)),'history-back');
+  await page.goto(base+'/@fs/'+fixture+'/index.html?search');
+  await page.locator('[data-global-search]').click();const find=page.getByRole('combobox');await find.waitFor();await find.fill('Search');
+  await find.locator('..').getByRole('button',{name:'Clear',exact:true}).click();assert.equal(await find.inputValue(),'','SDK clear must update Khor query');
+  await page.keyboard.insertText('输入校验');assert.equal(await find.inputValue(),'输入校验','native input events must reach Khor state');
+  await page.keyboard.press('Escape');await page.locator('[data-search-box]').waitFor({state:'detached'});
+  await page.goto(base+'/@fs/'+fixture+'/index.html?compound');
+  const address=page.locator('[data-page-address]');await address.waitFor();await page.locator('[data-page-field]').click({position:{x:5,y:10}});
+  assert(await address.evaluate(el=>document.activeElement===el),'Glass backing preserves native label-to-input focus');await address.fill('example');assert.equal(await address.inputValue(),'example');
+  assert.equal(await page.locator('[data-page-field-material][data-khor-glisse]').count(),1,'compound address owns one real SDK material');
+  await address.blur();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.locator('[data-session-content]').evaluate(el=>el.dispatchEvent(new CustomEvent('khor:deck-fold',{bubbles:true,detail:true})));
+  await page.locator('[data-deck-strip]').waitFor();assert.equal(await page.locator('[data-deck-strip-material][data-khor-glisse]').count(),1,'fold strip owns real SDK material');
+  await page.locator('[data-deck-strip]').click();await page.locator('[data-deck-strip]').waitFor({state:'detached'});
+  assert.deepEqual(errors,[]);evidence.push({engine:engineName,viewport:390,shape,reselect:true,keyboard:true,more:true,virtualScroll:true,reducedMotion:true,nativeChrome:true,toolbars:true,search:true,compoundMaterials:true});
+  await browser.close();browser=null;
+ }
+ writeFileSync(join(fixture,'evidence.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify({evidence:join(fixture,'evidence.json'),results:evidence},null,2));
+}finally{await browser?.close();await server?.close();rmSync(join(fixture,'node_modules'),{force:true});}

@@ -1,0 +1,87 @@
+/* One editing task owns sizing; the SDK owns pixels, gestures and coordinates. */
+.image-annotation-body{display:flex;flex:none;flex-direction:column;gap:var(--gap-in);min-height:0;overflow:hidden;container-type:inline-size;}
+.image-annotation-canvas{position:relative;flex:1;min-height:0;overflow:hidden;}
+/* Resolve aliases before entering the SDK shadow tree: its own --border and
+   --radius-* tokens have different meanings from Khor's. */
+.image-annotation-area{display:block;width:100%;height:100%;touch-action:none;
+ --annotation-font:var(--font-sans);--annotation-ink:var(--foreground);--annotation-secondary:var(--muted-foreground);--annotation-disabled:var(--tertiary);
+ --annotation-background:var(--background);--annotation-popover:var(--popover);--annotation-on-popover:var(--popover-foreground);
+ --annotation-hover:var(--fill);--annotation-selected:var(--fill-strong);--annotation-border:var(--border);
+ --annotation-ring:var(--ring);--annotation-accent:var(--brand-strong);--annotation-on-accent:var(--on-brand);
+ --annotation-radius:var(--radius-sm);--annotation-menu-radius:var(--menu-r);
+ --annotation-properties-bottom:calc(var(--glass-btn) + 2 * var(--gap-row) + max(var(--page-inset),env(safe-area-inset-bottom)));
+}
+
+/* A preview modal fits its image; full-page file readers keep their own viewport. */
+.image-preview-surface[data-image-fit]{flex:none}
+.image-preview-surface[data-image-fit][data-image-editing]{container-type:inline-size}
+.image-preview-surface[data-image-fit]>[data-image-viewport]{flex:none}
+.image-preview-surface[data-image-fit]>[data-image-viewport]>img{max-height:calc(var(--app-h,100dvh) * .65)}
+/* Single-image readers fit the picture's intrinsic ratio and natural size.
+   Editing may use the wider SDK tool palette in this same modal owner. */
+.lg-modal-card.lg-dialog-card:has([data-image-fit]):not(:has([data-image-editing])){width:fit-content;min-width:min(calc(var(--measure) / 2),calc(100% - 2 * var(--page-inset)));max-width:min(calc(1.5 * var(--measure)),calc(100% - 2 * var(--page-inset)))}
+.lg-modal-card.lg-dialog-card:has([data-image-fit][data-image-editing]){--lg-modal-width:calc(1.5 * var(--measure))}
+[data-file-page]:has([data-image-editing])>:is([data-file-viewer-toolbar],[data-file-deck]){display:none}
+.image-annotation-inplace{position:relative;display:flex;flex:1;flex-direction:column;gap:var(--gap-in);min-height:0;min-width:0;overflow:hidden;container:annotation/inline-size}
+.image-annotation-inplace>.image-annotation-body{flex:1}
+/* A fitted reader keeps the same modal owner while its editor includes the SDK toolbars. */
+.image-preview-surface[data-image-fit] .image-annotation-canvas{flex:none;height:min(calc(100cqw / var(--annotation-ratio,1) + var(--annotation-chrome,0rem)),calc(var(--app-h,100dvh) * .8 - var(--ctl-lg) - 2 * var(--gap-pane)))}
+.image-preview-dialog [data-slot="dialog-header"]:empty{display:none}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-resource-preview]){--lg-modal-width:calc(1.5 * var(--measure))}
+
+/* Narrow image reading is an edge-to-edge lightbox. The SDK keeps its native
+   top layer/focus lifecycle; its floating card/header give way to the picture. */
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"]){width:100%;height:100%;max-height:100%;border-radius:initial;box-shadow:none!important;background:var(--background);--lg-glass:transparent;--lg-blur:0}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])::before,
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])::after{display:none}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])>.lg-modal-scroll{--lg-edge-top-size:0;overflow:hidden}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])>.lg-modal-scroll>.lg-scroll-view{display:flex;flex-direction:column;overflow:hidden}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])>.lg-modal-scroll>.lg-modal-body{display:flex;flex:1;padding:0;overflow:hidden}
+[data-image-lightbox][data-overlay-presentation="fullscreen"],
+[data-image-lightbox][data-overlay-presentation="fullscreen"]>[data-slot="dialog-body"],
+[data-image-lightbox][data-overlay-presentation="fullscreen"]>[data-slot="dialog-body"]>[data-slot="dialog-body"]{flex:1;height:100%;gap:0}
+[data-image-lightbox][data-overlay-presentation="fullscreen"]>[data-slot="dialog-body"]>.image-preview-body{flex:1;min-height:0}
+[data-image-lightbox][data-overlay-presentation="fullscreen"]>[data-slot="dialog-body"]>[data-file-preview-head]{display:none}
+[data-image-lightbox][data-overlay-presentation="fullscreen"]>[data-slot="dialog-body"]>[data-file-preview-body]{border:0}
+[data-image-lightbox][data-overlay-presentation="fullscreen"] [data-image-viewport]{padding:0}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])>.lg-modal-bar{inset:auto max(var(--page-inset),env(safe-area-inset-right)) max(var(--page-inset),env(safe-area-inset-bottom)) auto;display:flex;min-height:0;padding:0;pointer-events:none}
+.lg-modal-card:has(> .lg-modal-scroll > .lg-modal-body > [data-image-lightbox][data-overlay-presentation="fullscreen"])>.lg-modal-bar .lg-sheet-title{position:absolute;width:var(--hair);height:var(--hair);overflow:hidden;clip-path:inset(50%)}
+[data-image-lightbox-actions]{pointer-events:auto;gap:var(--gap-xxs);--lg-glass:var(--glass-control-medium-fill);--lg-blur:var(--glass-control-medium-blur)}
+[data-image-lightbox-actions] [data-icon-only]{height:var(--glass-item-h);width:var(--glass-item-w)}
+[data-image-lightbox-actions] [data-control-icon]{height:var(--ctl-glyph);width:var(--ctl-glyph)}
+
+.annotation-sdk-icon{display:inline-grid;flex:none;place-items:center}
+.annotation-sdk-icon>svg{display:block;width:100%;height:100%}
+.annotation-controls{position:absolute;inset:0;z-index:1;display:grid;--annotation-triplet:calc(3 * var(--glass-item-w) + 2 * var(--glass-pad));grid-template-columns:minmax(var(--glass-btn),1fr) var(--annotation-triplet) minmax(var(--annotation-triplet),1fr);grid-template-rows:var(--glass-btn) minmax(0,1fr) var(--glass-btn);gap:var(--gap-row);padding:max(var(--page-inset),env(safe-area-inset-top)) max(var(--page-inset),env(safe-area-inset-right)) max(var(--page-inset),env(safe-area-inset-bottom)) max(var(--page-inset),env(safe-area-inset-left));pointer-events:none}
+.annotation-controls>*{pointer-events:auto;min-width:0}
+[data-annotation-cancel]{grid-area:1/1;justify-self:start}
+[data-annotation-history]{grid-area:1/3;justify-self:end}
+/* The tool row stays compact; attribution is in the More menu footer. */
+[data-annotation-bottom]{grid-area:3/1/4/-1;display:flex;align-items:center;justify-content:space-between;gap:var(--gap-row)}
+.annotation-controls>[data-annotation-bottom]{pointer-events:none}
+[data-annotation-bottom]>*{pointer-events:auto}
+[data-annotation-attribution]{display:inline-flex;flex:none;align-items:center;align-self:center}
+[data-annotation-attribution]:empty{display:none}
+[data-annotation-attribution-footer]{display:flex;align-items:center;margin:var(--gap-xxs) var(--gap-row) 0;padding-block:var(--gap-xxs);border-top:var(--hair) solid var(--border)}
+/* The SDK's corner-icon hover fade must not fade its menu footer text. */
+[data-annotation-attribution]>div{opacity:1!important}
+[data-annotation-attribution] a{display:inline-flex;align-items:center;gap:var(--gap-row);min-height:var(--menu-item);font-size:var(--text-caption);line-height:var(--text-caption--line-height);color:var(--muted-foreground);text-decoration:none}
+[data-annotation-attribution] svg{width:var(--icon-mark);height:var(--icon-mark);flex:none}
+[data-annotation-attribution] a:is(:hover,:focus-visible){color:var(--foreground);text-decoration:underline}
+[data-annotation-tool-row]{--annotation-tool-gap:var(--gap-in);display:flex;flex:0 1 auto;align-items:center;gap:var(--annotation-tool-gap);min-width:0}
+[data-annotation-presets]{max-width:calc(100% - var(--glass-btn) - var(--annotation-tool-gap));min-width:0}
+.annotation-tool-scroll{display:flex;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.annotation-tool-scroll::-webkit-scrollbar{display:none}
+[data-annotation-zoom]{grid-area:1/2;justify-self:center}
+[data-annotation-finish]{flex:none;margin-inline-start:auto;min-width:max-content}
+[data-annotation-finish]>.lg-button{white-space:nowrap;min-width:max-content}
+/* Narrower top rows can stack zoom below the view/history actions; the
+   bottom stays one line with an internally scrolling preset group. */
+@container annotation (max-width:24rem){
+ .annotation-controls{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:var(--glass-btn) var(--glass-btn) minmax(0,1fr) var(--glass-btn)}
+ [data-annotation-history]{grid-area:1/2}
+ [data-annotation-zoom]{grid-area:2/1/3/-1}
+ [data-annotation-bottom]{grid-area:4/1/5/-1}
+ [data-annotation-bottom]{gap:var(--gap-in)}
+ [data-annotation-tool-row]{--annotation-tool-gap:var(--gap-xxs)}
+}

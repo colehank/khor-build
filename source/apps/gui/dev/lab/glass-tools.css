@@ -1,0 +1,49 @@
+/* Candidate material tokens are private to the opt-in Lab comparison.
+   Light and the selected medium share production tokens. All optics are Glisse's. */
+[data-lab-glass-material] {
+  --lab-glass-light-blur: var(--glass-control-light-blur);
+  --lab-glass-medium-blur: var(--glass-control-medium-blur);
+  --lab-glass-balanced-blur: 8px;
+  --lab-glass-mist-blur: 12px;
+  --lab-glass-light-fill: var(--glass-control-light-fill);
+  --lab-glass-balanced-fill: color-mix(in oklch, var(--glass-control-fill) 65%, transparent);
+  --lab-glass-medium-fill: var(--glass-control-medium-fill);
+}
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="clear"] {
+  --lg-blur: .5px;
+}
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="regular"],
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="frost"] {
+  --lg-blur: 16px;
+  --lg-glass: var(--glass-control-fill);
+}
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="light"] {
+  --lg-blur: var(--lab-glass-light-blur);
+  --lg-glass: var(--lab-glass-light-fill);
+}
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="balanced"] {
+  --lg-blur: var(--lab-glass-balanced-blur);
+  --lg-glass: var(--lab-glass-balanced-fill);
+}
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="medium"] {
+  --lg-blur: var(--lab-glass-medium-blur);
+  --lg-glass: var(--lab-glass-medium-fill);
+}
+#root :is([data-session-glass-material],[data-navigation-glass-material])[data-lab-glass-material="mist"] {
+  --lg-blur: var(--lab-glass-mist-blur);
+  --lg-glass: var(--lab-glass-light-fill);
+}
+
+/* Enhanced rim remains an explicit Lab comparison, never the default. */
+:root[data-lab-glass-edge="enhanced"] {
+  --glass-rim-shine: 0.36;
+  --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 2.5)) 0%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 1.65)) 15%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.35)) 40%, rgba(26, 26, 20, 0.06) 52%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.25)) 66%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 1.4)) 87%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 2.15)) 100%);
+  --glass-in: inset 0 0 0 0.5px rgba(26, 26, 20, 0.08), inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-rim-shine) * 1.2));
+  --glass-sel-rim: var(--glass-rim);
+}
+:root[data-theme="dark"][data-lab-glass-edge="enhanced"] {
+  --glass-rim-shine: 0.18;
+  --glass-rim: linear-gradient(135deg, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 1.8)) 0%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.85)) 15%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.12)) 40%, rgba(0, 0, 0, 0.1) 52%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.12)) 66%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.6)) 87%, rgba(255, 255, 255, calc(var(--glass-rim-shine) * 1.3)) 100%);
+  --glass-in: inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-rim-shine) * 0.4));
+  --glass-sel-rim: var(--glass-rim);
+}

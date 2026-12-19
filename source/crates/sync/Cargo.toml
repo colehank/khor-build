@@ -1,0 +1,17 @@
+[package]
+name = "khor-sync"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+khor-catalog.workspace = true
+khor-fslock.workspace = true
+loro.workspace = true
+base64.workspace = true
+blake3.workspace = true
+serde = { workspace = true }
+serde_json.workspace = true
+ts-rs = "10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

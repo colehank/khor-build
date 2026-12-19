@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {observeControlTheme,controlThemeSettled,stopControlTheme} from "./control-theme-contract.mjs";
+let theme='light',edge='private-light-edge',connected=true,width=78,writes,stopped=0,witnessRim='private-SDK-light',witnessShine=.5;
+const node={get isConnected(){return connected},style:{getPropertyValue:()=> 'private-transparent-rim'},getBoundingClientRect:()=>({width,height:36})};
+const witness={isConnected:true,style:{getPropertyValue:()=>witnessRim}};
+const context=vm.createContext({window:{},document:{documentElement:{dataset:{get theme(){return theme}}},querySelector:selector=>selector==='witness'?witness:node},getComputedStyle:(element,pseudo)=>pseudo?{backgroundImage:edge}:{getPropertyValue:()=>element===witness?String(witnessShine):'0'},MutationObserver:class{constructor(run){writes=run}observe(){}disconnect(){stopped++}}});
+const run=fn=>vm.runInContext('('+fn.toString()+')()',context);
+vm.runInContext('('+observeControlTheme.toString()+')({selector:"fixed-material",themedSelector:"witness"})',context);
+assert.equal(run(controlThemeSettled),false);
+theme='dark';assert.equal(run(controlThemeSettled),false,'a changed root is not painted edge proof');
+edge='private-dark-edge';assert.equal(run(controlThemeSettled),false,'CSS paint must not conceal the unsuppressed SDK witness failing to update');
+witnessRim='private-SDK-dark';witnessShine=.27;assert.equal(run(controlThemeSettled),true,'an unchanged transparent rim with no same-value mutation is valid when real edge and actual SDK lighting both update');
+writes([{}]);
+connected=false;assert.equal(run(controlThemeSettled),false);connected=true;width=80;assert.equal(run(controlThemeSettled),false,'theme must retain actual geometry');width=78;
+const facts=JSON.parse(JSON.stringify(run(stopControlTheme)));assert.deepEqual(Object.keys(facts).sort(),['connected','edgeChanged','rimChanged','sameGeometry','sdkThemeChanged','sdkWrites','themeChanged','transparentRim'].sort());assert.equal(facts.rimChanged,false);assert.equal(facts.sdkThemeChanged,true);assert.equal(facts.sdkWrites,1);assert(!JSON.stringify(facts).includes('private'));assert.equal(stopped,1);assert.equal(context.window.__rc44ControlTheme,undefined);
+theme='light';edge='private-light-edge';vm.runInContext('('+observeControlTheme.toString()+')({selector:"fixed-material"})',context);theme='dark';assert.equal(run(controlThemeSettled),false);edge='private-dark-edge';assert.equal(run(controlThemeSettled),true,'the main skin paints a changed edge even when no transparent texture rewrite is observable');const plain=run(stopControlTheme);assert.equal(plain.sdkThemeChanged,null);assert.equal(plain.sdkWrites,0);assert.equal(stopped,2);
+console.log('PASS control theme: rendered main edge and SDK subscription, transparent rim equality, geometry, cleanup and numeric privacy');

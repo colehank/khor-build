@@ -1,0 +1,92 @@
+// Actual App, isolated Lab transport. No native process or agent is started.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {chromium} from 'playwright-core';
+const base=new URL(process.env.NEW_SESSION_BASE??'http://127.0.0.1:25000');
+assert(['127.0.0.1','localhost','[::1]'].includes(base.hostname));
+assert(process.env.CHECK_OUT,'CHECK_OUT names the private evidence directory');
+const out=path.resolve(process.env.CHECK_OUT);await fs.mkdir(out,{recursive:true});
+const browser=await chromium.launch({channel:'chrome',headless:true}),results=[];
+for(const [index,width]of (process.env.NEW_SESSION_WIDTHS??'1200,390,320').split(',').map(Number).entries()){
+ const context=await browser.newContext({viewport:{width,height:850},isMobile:width<600,hasTouch:width<600,colorScheme:index===2?'light':'dark'});
+ const page=await context.newPage(),errors=[];page.setDefaultTimeout(10000);page.on('pageerror',error=>errors.push(error.message));
+ const sidebar=page.locator('[data-new-session-sidebar]'),header=page.locator('[data-new-session-header]');
+ const name=sidebar.locator('[data-new-session-name]'),create=sidebar.locator('[data-new-session-create]'),launch=sidebar.locator('[data-new-session-launch] input');
+ const tabs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('khor.sessions.tabs')));
+ const segment=key=>header.locator('[data-new-session-form-switch] .lg-tab').filter({has:page.locator(`[data-segment="${key}"]`)});
+ const pick=async id=>{await launch.click();await page.locator(`[data-choice-option="${id}"]`).click();};
+ const send=async()=>{const before=await page.evaluate(()=>window.__newSessionProbe.calls.length);await name.focus();await create.click();await page.waitForFunction(n=>window.__newSessionProbe.calls.length>n,before);await page.waitForFunction(()=>!document.querySelector('[data-new-session-create]')?.disabled);return page.evaluate(()=>window.__newSessionProbe.calls.at(-1));};
+ try{
+  const url=new URL(base);url.searchParams.set('scene','list');url.searchParams.set('data','fixture');await page.goto(url.href);await page.locator('[data-row]').first().waitFor();
+  await page.evaluate(()=>{const original=window.fetch;window.__newSessionProbe={calls:[],fail:true};window.fetch=async(input,init)=>{
+   const request=new Request(input,init),url=new URL(request.url),probe=window.__newSessionProbe;
+   if(url.pathname.endsWith('/launch_presets'))return new Response(JSON.stringify([{id:'research',name:'研究环境',command:'claude --resume'}]),{headers:{'Content-Type':'application/json'}});
+   if(!['/open_shell','/open_session'].some(path=>url.pathname.endsWith(path)))return original(input,init);
+   const body=await request.clone().json();probe.calls.push({operation:url.pathname.split('/').pop(),...body});
+   if(probe.fail)return new Response(JSON.stringify('Isolated check: retry creation'),{status:400,headers:{'Content-Type':'application/json'}});
+   return original(input,init);
+  };});
+  const before=await tabs();await page.locator('[data-pane-new]:visible').first().click();await page.locator('[data-new-item="new"]').click();await sidebar.waitFor();await launch.waitFor();
+  assert.deepEqual(await tabs(),before,'new session setup changes the sidebar, not the active/content tabs');
+  assert.equal(await page.getByRole('dialog').count(),0);assert.equal(await name.inputValue(),'');
+  assert.equal(await header.locator('[data-new-session-form-switch]').count(),1,'type switch shares the title row');
+  assert.equal(await header.locator('input').count(),0,'configuration fields scroll below the compact header');
+  await sidebar.locator('[data-new-session-machines] input').click();
+  const machineRows=page.locator('[data-choice-option]');assert(await machineRows.count()>1);
+  assert.equal(await machineRows.locator('[data-choice-check-column]').count(),await machineRows.count(),'all machine rows reserve the same leading check slot');
+  const columns=await machineRows.evaluateAll(nodes=>nodes.map(node=>({check:node.querySelector('[data-choice-check-column]').getBoundingClientRect().x,icon:node.querySelector('.choice-row-icon').getBoundingClientRect().x,aside:node.querySelector('.choice-aside')?.getBoundingClientRect().right,selected:node.getAttribute('aria-selected')==='true',checked:!!node.querySelector('[data-choice-check-column] svg')})));
+  assert(columns.every(row=>row.check===columns[0].check&&row.icon===columns[0].icon&&row.check<row.icon&&row.checked===row.selected),'checks lead a stable icon/name column');
+  await page.screenshot({path:`${out}/machine-menu-${width}.png`});await sidebar.locator('[data-new-session-machines] input').press('Escape');
+  const pathField=sidebar.locator('input[data-new-session-dir]');await pathField.fill('/preview/');await pathField.focus();await page.locator('[data-path-suggestions] [data-omni-item]').first().waitFor();
+  const material=await page.locator('[data-path-suggestions] [data-menu-frame]').evaluate(node=>({blur:getComputedStyle(node).backdropFilter,glass:getComputedStyle(node).getPropertyValue('--lg-glass').trim(),expected:getComputedStyle(node).getPropertyValue('--glass-menu').trim()}));
+  assert(material.blur.includes('blur(6px)')&&material.glass===material.expected,'completion keeps the thick menu frost inside Sidebar and narrow headers');
+  assert(await page.locator('[data-path-suggestions] [data-menu-frame]').evaluate(node=>!node.closest('[data-new-session-form]')),'floating candidates escape the filtered/scrolled form');
+  await page.screenshot({path:`${out}/path-${width}.png`});await page.locator('[data-path-suggestions] [data-omni-item=project]').click();assert.equal(await pathField.inputValue(),'/preview/project/');await pathField.press('Escape');await pathField.fill('/preview/project');await pathField.press('Tab');
+  const browse=sidebar.locator('[data-path-browse]');
+  const alignment=await browse.evaluate(button=>{const field=button.closest('.lg-input').getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect(),hit=button.getBoundingClientRect();return {field:field.y+field.height/2,icon:icon.y+icon.height/2,hit:hit.y+hit.height/2,right:icon.right,edge:field.right};});
+  assert(Math.abs(alignment.field-alignment.icon)<1&&Math.abs(alignment.field-alignment.hit)<1&&alignment.right<alignment.edge,'directory glyph and target stay centered inside the field');
+  await browse.click();const picker=page.locator('[data-path-location-picker]');await picker.locator('[data-files-name="docs"]').waitFor();
+  assert.equal(await picker.locator('[data-files-entry="file"]').count(),0,'a directory location browser offers folders, not attachment files');
+  await picker.locator('[data-files-name="docs"] button').click();await page.waitForFunction(()=>!document.querySelector('[data-path-picker-confirm]')?.disabled);
+  await picker.locator('[data-path-picker-cancel]').click();await picker.waitFor({state:'detached'});assert.equal(await pathField.inputValue(),'/preview/project','cancel does not change the typed location');
+  await browse.click();await picker.locator('[data-files-name="docs"]').waitFor();await picker.locator('[data-files-name="docs"] button').click();await page.waitForFunction(()=>!document.querySelector('[data-path-picker-confirm]')?.disabled);
+  await page.screenshot({path:`${out}/directory-picker-${width}.png`});await picker.locator('[data-path-picker-confirm]').click();await picker.waitFor({state:'detached'});assert.equal(await pathField.inputValue(),'/preview/project/docs','confirmation returns the resolved path on the selected machine');await pathField.fill('/preview/project');
+  await name.fill('  我的会话  ');await segment('terminal').click();await pick('term:claude');
+  assert.equal(await name.inputValue(),'  我的会话  ','form switch preserves the optional name');
+  await launch.click();assert(!(await page.locator('[data-choice-option="term:claude"]').textContent()).includes('终端'),'terminal label omits the already-selected form');assert.equal(await page.locator('[data-choice-action] [data-choice-check-column]').count(),0,'independent actions do not inherit selection indentation');await launch.press('Escape');
+  let sent=await send();assert.equal(sent.operation,'open_shell');assert.equal(sent.title,'我的会话');assert.equal(sent.cwd,'/preview/project');assert.deepEqual(sent.argv,['/preview/bin/claude']);
+  const token=sent.token;sent=await send();assert.equal(sent.token,token,'retry reuses the creation receipt');await name.fill('改名');sent=await send();assert.notEqual(sent.token,token,'changed name is a new intent');
+  const beforeIme=await page.evaluate(()=>window.__newSessionProbe.calls.length);await name.dispatchEvent('keydown',{key:'Enter',isComposing:true});assert.equal(await page.evaluate(()=>window.__newSessionProbe.calls.length),beforeIme);
+  await name.fill('   ');sent=await send();assert.equal(sent.title,'','blank shell name keeps native fallback');
+  await pick('custom:research');sent=await send();assert.equal(sent.title,'研究环境');assert.equal(sent.command,'claude --resume');
+  await name.fill('覆盖名称');sent=await send();assert.equal(sent.title,'覆盖名称');
+  await segment('gui').click();await pick('agent:claude');
+  assert.equal(await sidebar.locator('[data-new-session-launch]').getAttribute('data-kind'),'agent');
+  await launch.click();assert.equal(await page.locator('[data-choice-option^="term:"], [data-choice-option="shell"], [data-choice-option^="custom:"], [data-choice-option="manage"], [data-choice-option="agent:dsh"]').count(),0,'GUI omits terminal commands and uninstalled defaults');await launch.press('Escape');
+  await pick('agent:reviewer-acp');sent=await send();assert.equal(sent.agent,'reviewer-acp','an explicit ACP route need not match any detected installer');
+  await pick('khor');const khor=sidebar.locator('[data-new-khor-setup]');await khor.locator('[data-new-khor-account]').waitFor();
+  for(const selector of ['[data-new-khor-account]','[data-new-khor-model]']){
+   const layout=await khor.locator(selector).evaluate(node=>{const label=node.previousElementSibling.getBoundingClientRect(),control=node.getBoundingClientRect(),parent=node.parentElement.getBoundingClientRect();return {label:label.toJSON(),control:control.toJSON(),parent:parent.toJSON()};});
+   assert(layout.label.bottom<=layout.control.top+1&&Math.abs(layout.control.width-layout.parent.width)<1,'Khor account/model fields follow the sidebar stacked form, even on desktop');
+  }
+  await page.locator('.lg-combobox-card[data-phase=leaving]').waitFor({state:'detached'});await page.screenshot({path:`${out}/khor-setup-${width}.png`});await pick('agent:claude');
+  await page.waitForFunction(()=>document.querySelector('[data-acp-setup-ready]'));
+  assert.equal(await sidebar.locator('[data-new-session-advanced]').getAttribute('open'),null,'advanced MCP/directories remain collapsed');
+  await sidebar.locator('[data-new-session-advanced] summary').click();const mcp=sidebar.getByRole('textbox',{name:'MCP servers'});await mcp.fill('invalid');assert(await create.isDisabled());await mcp.fill('[]');await sidebar.locator('[data-new-session-advanced] summary').click();
+  sent=await send();assert.equal(sent.operation,'open_session');assert.equal(sent.title,'覆盖名称');assert.equal(sent.agent,'claude');assert.equal(sent.dir,'/preview/project');
+  const bounds=await header.boundingBox();assert(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width+1);
+  assert(await sidebar.evaluate(node=>node.scrollWidth<=node.clientWidth),'setup stays within its viewport');
+  assert(await name.evaluate(node=>Math.abs(node.parentElement.getBoundingClientRect().height-parseFloat(getComputedStyle(node).getPropertyValue('--glass-btn'))))<1,'default input matches the address-capsule height');
+  const fieldOrder=await sidebar.locator('[data-new-session-form]').evaluate(node=>[...node.children].map(child=>child.querySelector('[data-new-session-machines]')?'machine':child.querySelector('[data-new-session-dir]')?'directory':child.querySelector('[data-new-session-launch]')?'launch':child.querySelector('[data-new-session-name]')?'name':child.querySelector('[data-new-session-create]')?'create':child.matches('[data-acp-setup]')?'advanced':null).filter(Boolean));
+  assert.deepEqual(fieldOrder,['machine','directory','launch','name','advanced','create'],'vertical form ends with right-aligned creation');
+  await page.screenshot({path:`${out}/setup-${width}.png`});
+  await header.getByRole('button',{name:'返回',exact:true}).click();await sidebar.waitFor({state:'detached'});assert.deepEqual(await tabs(),before,'cancel preserves prior tabs and active content');
+  await page.locator('[data-pane-new]:visible').first().click();await page.locator('[data-new-item="new"]').click();await sidebar.waitFor();await segment('terminal').click();await pick('shell');await name.fill('已创建');await pathField.fill('/preview/project');await pathField.press('Tab');
+  await page.evaluate(()=>{window.__newSessionProbe.fail=false;});await name.focus();await create.click();await sidebar.waitFor({state:'detached'});await page.waitForFunction(()=>JSON.parse(localStorage.getItem('khor.sessions.tabs')).active?.startsWith('shell/lab-created-'));
+  assert.equal((await tabs()).tabs.length,before.tabs.length+1,'only admitted identity becomes a new real tab');
+  assert.deepEqual(errors,[]);results.push({width,ok:true,material});
+ }catch(error){await page.screenshot({path:`${out}/failed-${width}.png`});results.push({width,ok:false,error:error.message,errors});console.error(width,error.message);}
+ await context.close();
+}
+await browser.close();await fs.writeFile(out+'/ui-results.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));if(results.some(result=>!result.ok))process.exitCode=1;

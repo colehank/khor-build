@@ -1,0 +1,28 @@
+/* Glisse owns the material and optical lifecycle. Khor supplies its type,
+   accent and existing control geometry, shared with the terminal deck. */
+[data-session-glass] {
+  --lg-glass: var(--glass-control-medium-fill);
+  --lg-blur: var(--glass-control-medium-blur);
+  --lg-rim-shine: var(--glass-rim-shine);
+  --muted-foreground: var(--glass-control-secondary);
+  --destructive: var(--glass-control-destructive);
+  --lg-foreground: var(--foreground);
+  --lg-fill: var(--brand-strong);
+  --lg-destructive: var(--destructive);
+}
+.conversation-glass {
+  position: relative;
+  isolation: isolate;
+}
+.conversation-glass > [data-session-glass-decoration] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* Glisse's unlayered position:relative otherwise wins over Tailwind's
+   absolute utility and places this button inside the writing row. */
+[data-session-glass][data-scroll-to-bottom] {
+  position: absolute;
+}

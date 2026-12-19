@@ -1,0 +1,35 @@
+name: Build routing verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [infra/build-routing-20261218]
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Validate the existing quality and release contracts
+        run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_quality_gate.py' -v
+          python3 -m unittest discover -s scripts/tests -p 'test_release_workflows.py' -v
+          python3 -m unittest discover -s scripts/tests -p 'test_build_bridge.py' -v
+      - name: Validate workflows with the repository-pinned checker
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -color
+  m4-route:
+    needs: controls
+    if: vars.KHOR_BUILD_ROUTING_VERIFY == 'enabled' && github.actor_id == '72941250'
+    uses: ./.github/workflows/build-bridge.yml
+    with:
+      kind: probe
+    secrets:
+      KHOR_BUILD_APP_PRIVATE_KEY: ${{ secrets.KHOR_BUILD_APP_PRIVATE_KEY }}
