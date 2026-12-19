@@ -10,7 +10,11 @@ on:
       task:
         type: choice
         default: editor-overwrite
-        options: [editor-overwrite, browser-yield, chat-recovery, scroll-lifecycle]
+        options: [editor-overwrite, browser-yield, chat-recovery, scroll-lifecycle, new-session-path]
+      frontend_repository:
+        type: choice
+        default: colehank/khor
+        options: [colehank/khor, colehank/khor-build]
       frontend_run:
         type: string
         default: '42444612307'
@@ -46,7 +50,7 @@ jobs:
       - name: Reuse the source-matched public Quality frontend
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          repository: colehank/khor
+          repository: ${{ inputs.frontend_repository }}
           run-id: ${{ inputs.frontend_run }}
           github-token: ${{ github.token }}
           name: frontend
@@ -122,6 +126,24 @@ jobs:
           failed=0
           for iteration in 1 2 3; do
             if QUALITY_OUT="$RUNNER_TEMP/scroll-replay-$iteration" npm run scroll-lifecycle; then
+              echo "Iteration $iteration passed"
+            else
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Repeat exact remembered paths in both browser engines
+        if: ${{ inputs.task == 'new-session-path' }}
+        working-directory: source/apps/gui
+        env:
+          PLAYWRIGHT_CHROMIUM_CHANNEL: ''
+          QUALITY_ENGINES: chrome,webkit
+        run: |
+          failed=0
+          for iteration in 1 2 3; do
+            run_temp="$RUNNER_TEMP/new-session-path-$iteration"
+            mkdir -p "$run_temp"
+            if RUNNER_TEMP="$run_temp" npm run khor-conversations-ui; then
               echo "Iteration $iteration passed"
             else
               failed=1
