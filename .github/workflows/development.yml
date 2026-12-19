@@ -120,7 +120,7 @@ jobs:
       - name: Run the development task under the shared build guard
         env:
           SOURCE_SHA: ${{ inputs.snapshot_sha }}
-          CHECK: full
+          CHECK: read-publication
           DEV_TASK: ${{ inputs.task }}
           SOURCE_PACKAGE: ${{ runner.temp }}/source-package
           REPORT_DIR: ${{ runner.temp }}/dev-evidence
