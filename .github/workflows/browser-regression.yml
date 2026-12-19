@@ -167,5 +167,6 @@ jobs:
             ${{ runner.temp }}/browser-address
             ${{ runner.temp }}/chat-recovery-*
             ${{ runner.temp }}/scroll-replay-*
+            ${{ runner.temp }}/new-session-path-*
           if-no-files-found: warn
           retention-days: 7
