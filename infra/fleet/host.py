@@ -10,6 +10,7 @@ import sys
 import time
 from network import probe as network_probe
 from storage_linux import snapshot as storage_snapshot
+from storage_linux import start_runner, stop_runner
 
 CURRENT = Path('/opt/khor-build/current')
 CONTROL = Path('/var/lib/khor-build/control')
@@ -198,11 +199,10 @@ def main():
         guard = json.loads(Path('/var/lib/khor-build/status/storage.json').read_text())
         if not guard['ready'] or time.time()-guard['time'] > 25:
             raise RuntimeError('Storage guard is not ready')
-        subprocess.run(['/bin/systemctl', 'reset-failed', SERVICE], check=True)
-        subprocess.run(['/bin/systemctl', 'enable', '--now', SERVICE], check=True)
+        start_runner()
         print(json.dumps({'started': policy['machine'], 'service': show(SERVICE)}))
     elif action == 'stop':
-        subprocess.run(['/bin/systemctl', 'stop', SERVICE], check=True)
+        stop_runner()
         print(json.dumps({'stopped': policy['machine']}))
     else:
         raise RuntimeError('Runner registration/start operations are not enabled until host verification is complete')
