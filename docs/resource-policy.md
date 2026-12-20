@@ -60,6 +60,20 @@ and 4 GiB root-infrastructure reserve. The export has root squash and no POSIX
 ACL support. The meter counts operator-readable files plus worker-private cache
 subtrees, and rejects incomplete scans. Stale reports stop admission/runners.
 
+The meter partitions traversal into four concurrent walks and subdivides a
+subtree when a serial walk takes over 20 seconds. Incomplete subtotals are
+discarded; files and directories are still counted in full. A single 240-second
+deadline covers the owner scan, worker-private scan and publication. The next
+scan is scheduled 30 seconds after completion, within the existing 300-second
+report lifetime. Hardlinks crossing scan boundaries can be counted more than
+once, so this remains a conservative sampled allocation budget.
+
+A healthy report is published before a runner paused by the storage guard is
+restarted. Only guard-owned pauses recover automatically. An explicit owner
+stop or deployment cancels pending recovery; unknown scan failures and expired
+or over-budget reports still stop admission. No filesystem quota or runner
+CPU/memory ceiling is raised by this recovery mechanism.
+
 Windows uses an expanding 110000 MiB VHD on E:, with 120000000000 bytes as the
 combined managed budget. The root monitor counts the VHD file, controller,
 Windows SDK/VS installer directories outside the VHD, and a conservative 1 GiB
