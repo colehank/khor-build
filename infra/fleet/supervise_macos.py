@@ -121,7 +121,7 @@ def environment(policy):
               'CARGO_TARGET_DIR': str(ROOT / 'cache/targets'), 'npm_config_cache': str(ROOT / 'cache/npm'),
               'AGENT_TOOLSDIRECTORY': str(ROOT / 'cache/toolcache'), 'BUN_INSTALL_CACHE_DIR': str(ROOT / 'cache/bun'), 'RUNNER_TOOL_CACHE': str(ROOT / 'cache/toolcache'),
               'CARGO_BUILD_JOBS': str(policy['cargo_jobs']), 'RUST_TEST_THREADS': str(policy['test_threads']),
-              'RUSTUP_DIST_SERVER': 'https://rsproxy.cn', 'RUSTUP_UPDATE_ROOT': 'https://rsproxy.cn/rustup',
+              'RUSTUP_DIST_SERVER': 'https://static.rust-lang.org', 'RUSTUP_UPDATE_ROOT': 'https://static.rust-lang.org/rustup',
               'npm_config_registry': 'https://registry.npmmirror.com',
               'PLAYWRIGHT_DOWNLOAD_HOST': 'https://npmmirror.com/mirrors/playwright',
               'PIP_INDEX_URL': 'https://mirrors.aliyun.com/pypi/simple/',

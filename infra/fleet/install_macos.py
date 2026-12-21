@@ -66,7 +66,7 @@ def main():
     os.chown(cargo, UID, UID)
     mirrors = cargo / 'config.toml'
     staged = ROOT / 'control/cargo-config.new'
-    staged.write_text('[source.crates-io]\nreplace-with = "rsproxy-sparse"\n[source.rsproxy-sparse]\nregistry = "sparse+https://rsproxy.cn/index/"\n[net]\ngit-fetch-with-cli = true\n')
+    staged.write_text('[net]\ngit-fetch-with-cli = true\n')
     staged.replace(mirrors)
     os.chown(mirrors, UID, UID)
     mirrors.chmod(0o600)
