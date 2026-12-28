@@ -84,24 +84,7 @@ jobs:
         run: |
           mkdir -p "$REPORT_DIR"
           REPORT_DIR="$REPORT_DIR/cache-maintenance" /usr/bin/python3 "$SOURCE_PACKAGE/worker-storage.py" ensure-budget
-          env_file=""
-          for candidate in /Users/z13/khor-builder/env.sh /Users/Shared/KhorBuild/tools/runner-*/env.sh; do
-            if [[ -f "$candidate" ]]; then
-              env_file="$candidate"
-              break
-            fi
-          done
-          test -n "$env_file"
-          source "$env_file"
-          run_build=""
-          for candidate in /Users/z13/khor-builder/bin/run-build /Users/Shared/KhorBuild/tools/runner-*/bin/run-build; do
-            if [[ -x "$candidate" ]]; then
-              run_build="$candidate"
-              break
-            fi
-          done
-          test -n "$run_build"
-          "$run_build" /bin/bash "$SOURCE_PACKAGE/native.sh"
+          /Users/z13/khor-builder/bin/run-build /bin/bash "$SOURCE_PACKAGE/native.sh"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

@@ -20,15 +20,7 @@ jobs:
           set -euo pipefail
           test "$(id -un)" = z13
           test "$(uname -m)" = arm64
-          env_file=""
-          for candidate in /Users/z13/khor-builder/env.sh /Users/Shared/KhorBuild/tools/runner-*/env.sh; do
-            if [[ -f "$candidate" ]]; then
-              env_file="$candidate"
-              break
-            fi
-          done
-          test -n "$env_file"
-          source "$env_file"
+          source /Users/z13/khor-builder/env.sh
           node --version
           bun --version
           rustc --version
@@ -42,15 +34,7 @@ jobs:
           probe_dir=$(mktemp -d "$TMPDIR/actions-smoke.XXXXXX")
           trap 'rm -rf "$probe_dir"' EXIT
           printf '%s\n' '#include <stdio.h>' 'int main(void) { puts("Khor worker ready"); return 0; }' > "$probe_dir/probe.c"
-          run_build=""
-          for candidate in /Users/z13/khor-builder/bin/run-build /Users/Shared/KhorBuild/tools/runner-*/bin/run-build; do
-            if [[ -x "$candidate" ]]; then
-              run_build="$candidate"
-              break
-            fi
-          done
-          test -n "$run_build"
-          "$run_build" xcrun --sdk macosx clang "$probe_dir/probe.c" -o "$probe_dir/probe"
+          /Users/z13/khor-builder/bin/run-build xcrun --sdk macosx clang "$probe_dir/probe.c" -o "$probe_dir/probe"
           "$probe_dir/probe"
           {
             echo 'Mac mini worker is online.'
