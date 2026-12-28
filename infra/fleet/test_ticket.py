@@ -8,7 +8,7 @@ import unittest
 from admission import OWNER, b64, verify_ticket
 
 
-class TicketTests(unittest.TestCase):
+class SignedRequestTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
@@ -27,10 +27,15 @@ class TicketTests(unittest.TestCase):
                      'actor_id': OWNER, 'triggering_actor': 'colehank', 'source_sha': 'a'*40,
                      'executor_sha': 'b'*40, 'request_id': '123-1', 'kind': 'quality'}
 
-    def ticket(self):
-        raw = json.dumps(self.data, sort_keys=True).encode()
+    def sign(self, data):
+        raw = json.dumps(data, sort_keys=True).encode()
         sig = subprocess.check_output(['openssl', 'dgst', '-sha256', '-sign', str(self.key)], input=raw)
         return b64(raw) + '.' + b64(sig)
+
+
+class TicketTests(SignedRequestTestCase):
+    def ticket(self):
+        return self.sign(self.data)
 
     def test_owner_ticket_binds_product_and_executor(self):
         self.assertEqual(verify_ticket(self.ticket(), self.public, 'b'*40, now=1000), self.data)
