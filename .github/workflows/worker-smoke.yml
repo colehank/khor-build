@@ -18,6 +18,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           test "$(id -un)" = z13
           test "$(uname -m)" = arm64
           env_file=""
