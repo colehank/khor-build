@@ -46,6 +46,7 @@ jobs:
       suite: ${{ steps.request.outputs.suite }}
       scope: ${{ steps.request.outputs.scope }}
       interaction_scope: ${{ steps.request.outputs.interaction_scope }}
+      rebuild_macos: ${{ steps.request.outputs.rebuild_macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -92,9 +93,38 @@ jobs:
       runtime_windows_runner: ${{ vars.KHOR_RUNTIME_WINDOWS_RUNNER || 'windows-2025' }}
       native_macos_runner: ${{ vars.KHOR_NATIVE_MACOS_RUNNER || 'macos-26' }}
       ui_macos_runner: ${{ vars.KHOR_UI_MACOS_RUNNER || 'macos-26' }}
+  rebuild-macos:
+    name: Rebuild macOS ${{ needs.admit.outputs.request_id }} @${{ needs.admit.outputs.source_sha }}
+    needs: admit
+    if: needs.admit.outputs.kind == 'probe' && needs.admit.outputs.rebuild_macos == 'true'
+    runs-on: khor-macos-arm64
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: colehank/khor
+          ref: ${{ needs.admit.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify signed rebuild source
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.admit.outputs.source_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Check native ACP Runtime
+        timeout-minutes: 15
+        run: bash tests/ci/native-runtime.sh
+      - name: Check native macOS desktop
+        timeout-minutes: 30
+        run: bash tests/ci/macos-desktop.sh
   probe:
     needs: admit
-    if: needs.admit.outputs.kind == 'probe'
+    if: needs.admit.outputs.kind == 'probe' && needs.admit.outputs.rebuild_macos == 'false'
     runs-on: khor-macos-arm64
     timeout-minutes: 30
     steps:
@@ -131,7 +161,7 @@ jobs:
           retention-days: 7
   linux-probe:
     needs: admit
-    if: needs.admit.outputs.kind == 'probe'
+    if: needs.admit.outputs.kind == 'probe' && needs.admit.outputs.rebuild_macos == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -171,7 +201,7 @@ jobs:
           retention-days: 7
   windows-probe:
     needs: admit
-    if: needs.admit.outputs.kind == 'probe'
+    if: needs.admit.outputs.kind == 'probe' && needs.admit.outputs.rebuild_macos == 'false'
     runs-on: khor-windows-x64
     timeout-minutes: 30
     steps:
