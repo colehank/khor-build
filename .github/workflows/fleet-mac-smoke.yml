@@ -1,0 +1,41 @@
+name: Khor fleet mac smoke
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: [khor-fleet, khor-macos-arm64]
+    timeout-minutes: 10
+    steps:
+      - name: Verify shared fleet toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          env_file=""
+          for candidate in /Users/Shared/KhorBuild/tools/runner-*/env.sh /Users/z13/khor-builder/env.sh; do
+            if [[ -f "$candidate" ]]; then
+              env_file="$candidate"
+              break
+            fi
+          done
+          printf 'env_file=%s\n' "$env_file"
+          test -n "$env_file"
+          source "$env_file"
+          node --version
+          bun --version
+          rustc --version
+          cargo --version
+          xcodebuild -version
+          run_build=""
+          for candidate in /Users/Shared/KhorBuild/tools/runner-*/bin/run-build /Users/z13/khor-builder/bin/run-build; do
+            if [[ -x "$candidate" ]]; then
+              run_build="$candidate"
+              break
+            fi
+          done
+          printf 'run_build=%s\n' "$run_build"
+          test -n "$run_build"
